@@ -28,18 +28,17 @@ I also enabled included CloudFront security protections in AWS WAF monitor mode 
 
 The following diagram represents the **working lab architecture**. The EC2 instance was used to create and upload the HTML file; **CloudFront's origin was the S3 website endpoint, not EC2**. The diagram documents what was built, and does not imply that cleanup has been completed.
 
-```mermaid
-flowchart LR
-    Visitor["Browser / website visitor"] -->|"HTTPS"| CF["Amazon CloudFront<br/>dhhzq9frwrvkk.cloudfront.net"]
-    WAF["AWS WAF<br/>included protections / monitor mode"] -.->|"observes requests"| CF
-    CF -->|"HTTP origin requests"| Website["Amazon S3<br/>static website endpoint"]
-    Website --- Bucket["S3 bucket<br/>public-read index.html"]
-    subgraph VPC["AwsSaaNew-vpc / us-east-1"]
-        EC2["EC2 / Amazon Linux 2023<br/>Apache + AWS CLI"]
-    end
-    EC2 -->|"aws s3 cp / role credentials"| Bucket
-    Role["IAM role / S3_Admin_Access"] -.->|"EC2 instance profile"| EC2
-```
+<p align="center">
+  <a href="https://serkanyildirim-github.github.io/AWS-Training/Labs/Lab04-S3-Static-Website-and-CloudFront/architecture/Lab04-Architecture-Explorer.html">
+    <img src="architecture/Lab04-Architecture.png" alt="AWS architecture: browser HTTPS to CloudFront, HTTP to the S3 website origin, and EC2 CLI publishing" width="100%">
+  </a>
+</p>
+
+**[Launch Interactive Architecture Explorer](https://serkanyildirim-github.github.io/AWS-Training/Labs/Lab04-S3-Static-Website-and-CloudFront/architecture/Lab04-Architecture-Explorer.html)**
+
+Explore four architecture views — Overview, Publishing &amp; Recovery, Security &amp; Access, and Verification — using official AWS architecture icons. Select any component to inspect its purpose, observed configuration, security implications, and workflow. Dark and light themes are available. The diagram is a representation of the documented deployment, not live AWS infrastructure.
+
+Static views: [Publishing &amp; Recovery](architecture/Publishing-and-Recovery.png) · [Security &amp; Access](architecture/Security-and-Access.png) · [Verification](architecture/Verification.png)
 
 | Component | Role in the architecture |
 | --- | --- |
