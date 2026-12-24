@@ -1,4 +1,4 @@
-![Amazon SageMaker AI banner](../../assets/sagemaker-banner.svg)
+[![Amazon SageMaker AI banner](../../assets/sagemaker-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/sagemaker-banner.svg)
 
 # Amazon SageMaker AI — Machine Learning & Time-Series Forecasting
 **SAGEMAKER CANVAS / AUTOML / AMAZON S3 / IAM / TIME-SERIES FORECASTING / AWS CLI**

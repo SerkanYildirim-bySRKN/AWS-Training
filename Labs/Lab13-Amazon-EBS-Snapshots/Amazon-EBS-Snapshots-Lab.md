@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/ebs-lab-banner.svg" alt="AWS Training by SRKN — Amazon EBS & Snapshots" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/ebs-lab-banner.svg"><img src="../../assets/ebs-lab-banner.svg" alt="AWS Training by SRKN — Amazon EBS & Snapshots" width="850"></a></p>
 
 # Amazon EBS and Snapshots — Persistent Storage and Recovery Lab
 **AMAZON EBS / GP3 / XFS / LINUX / SNAPSHOTS / DATA RECOVERY**

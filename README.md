@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/aws-training-banner.svg" alt="AWS Training — Cloud Engineering Portfolio" width="100%">
+  <a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/aws-training-banner.svg"><img src="assets/aws-training-banner.svg" alt="AWS Training — Cloud Engineering Portfolio" width="100%"></a>
 </p>
 
 # AWS Training | Cloud Engineering Portfolio

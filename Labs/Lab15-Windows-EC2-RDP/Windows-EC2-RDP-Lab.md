@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/windows-lab-banner.svg" alt="AWS Training by SRKN — Windows EC2 & RDP" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/windows-lab-banner.svg"><img src="../../assets/windows-lab-banner.svg" alt="AWS Training by SRKN — Windows EC2 & RDP" width="850"></a></p>
 
 # Windows EC2 and RDP — Windows Server 2025 Lab
 **AMAZON EC2 / WINDOWS SERVER 2025 / REMOTE DESKTOP / RSA KEY PAIR / NTFS**

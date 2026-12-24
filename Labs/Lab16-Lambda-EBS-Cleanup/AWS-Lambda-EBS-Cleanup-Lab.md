@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/lambda-ebs-cleanup-lab-banner.svg" alt="AWS Training by SRKN — AWS Lambda EBS Cleanup" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/lambda-ebs-cleanup-lab-banner.svg"><img src="../../assets/lambda-ebs-cleanup-lab-banner.svg" alt="AWS Training by SRKN — AWS Lambda EBS Cleanup" width="850"></a></p>
 
 # AWS Lambda — Controlled Amazon EBS Cleanup Lab
 **AWS LAMBDA / PYTHON / BOTO3 / IAM / AMAZON EBS / AMAZON CLOUDWATCH**

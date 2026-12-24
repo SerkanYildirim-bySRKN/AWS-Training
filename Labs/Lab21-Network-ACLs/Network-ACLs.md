@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/network-acls-banner.svg" alt="AWS Training by SRKN — Network Access Control Lists" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/network-acls-banner.svg"><img src="../../assets/network-acls-banner.svg" alt="AWS Training by SRKN — Network Access Control Lists" width="850"></a></p>
 
 # Network Access Control Lists
 **AMAZON VPC / NETWORK ACLS / EC2 / SSH / NETWORK SECURITY**

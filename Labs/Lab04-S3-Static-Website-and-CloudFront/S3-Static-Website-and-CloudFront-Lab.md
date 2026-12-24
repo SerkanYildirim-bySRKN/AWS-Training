@@ -1,4 +1,4 @@
-![AWS S3 Cloudfront banner](../../assets/aws-s3-cloudfront-banner.svg)
+[![AWS S3 Cloudfront banner](../../assets/aws-s3-cloudfront-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/aws-s3-cloudfront-banner.svg)
 
 # Amazon S3 Static Website Hosting and CloudFront Distribution Lab
 **AMAZON EC2 / USER DATA / AMAZON LINUX 2023 / IAM ROLES / AWS CLI / AMAZON S3 / CLOUDFRONT / AWS WAF**

@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/elastic-load-balancing-banner.svg" alt="AWS Training by SRKN — Elastic Load Balancing" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/elastic-load-balancing-banner.svg"><img src="../../assets/elastic-load-balancing-banner.svg" alt="AWS Training by SRKN — Elastic Load Balancing" width="850"></a></p>
 
 # AWS Elastic Load Balancing — Multi-AZ Routing, Health Checks and Failover
 **AMAZON VPC / AMAZON EC2 / CUSTOM AMI / CLASSIC LOAD BALANCER / APPLICATION LOAD BALANCER / NETWORK LOAD BALANCER / DNS / APACHE**

@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/ec2-lab-banner.svg" alt="AWS Training by SRKN — Amazon EC2 — Linux Instance" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/ec2-lab-banner.svg"><img src="../../assets/ec2-lab-banner.svg" alt="AWS Training by SRKN — Amazon EC2 — Linux Instance" width="850"></a></p>
 
 # Amazon EC2 — Linux Instance Deployment Lab
 **AMAZON EC2 / AMAZON LINUX 2023 / DEFAULT VPC / SECURITY GROUPS / EBS**

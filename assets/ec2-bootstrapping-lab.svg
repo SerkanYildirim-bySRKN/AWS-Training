@@ -1,4 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="320" viewBox="0 0 1440 320" role="img" aria-label="Amazon EC2 Bootstrapping — by SRKN"><title>Amazon EC2 Bootstrapping</title><desc>Automated server initialization. Official AWS architecture icons: EC2, S3, IAM.</desc><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#141E2C"/><stop offset="1" stop-color="#25364B"/></linearGradient><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#9DB1C7" opacity=".14"/></pattern><clipPath id="clip"><rect width="1440" height="320" rx="12"/></clipPath></defs><g clip-path="url(#clip)" font-family="Arial, DejaVu Sans, sans-serif"><rect width="1440" height="320" fill="url(#bg)"/><rect width="8" height="320" fill="#ED7100"/><rect x="900" width="540" height="320" fill="url(#grid)"/><path d="M920 0L840 320M1130 0L1050 320M1360 0L1280 320" stroke="#B5C7D9" opacity=".045" fill="none" stroke-width="2"/><text x="44" y="46" font-size="16" font-weight="700" fill="#FF9900" letter-spacing="2">AWS TRAINING  |  CLOUD ENGINEERING PORTFOLIO</text><text x="42" y="125" font-size="53" font-weight="700" fill="#F3F6FA">Amazon EC2 Bootstrapping</text><text x="44" y="169" font-size="28" fill="#C9D4E0">Automated server initialization</text><rect x="44" y="195" width="66" height="4" rx="2" fill="#ED7100"/><text x="44" y="232" font-size="16" font-weight="600" fill="#A9B8C9" letter-spacing="1.4">USER DATA  /  LINUX  /  APACHE</text><path d="M44 266H1396" stroke="#B5C7D9" opacity=".16"/><g><title>EC2</title><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 80 80" version="1.1" x="1048" y="79.0">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="320" viewBox="0 0 1440 320" role="img" aria-label="Amazon EC2 Bootstrapping — by SRKN"><title>Amazon EC2 Bootstrapping</title><desc>Automated server initialization. Official AWS architecture icons: EC2, S3, IAM.</desc><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#141E2C"/><stop offset="1" stop-color="#25364B"/></linearGradient><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#9DB1C7" opacity=".14"/></pattern><clipPath id="clip"><rect width="1440" height="320" rx="12"/></clipPath><filter id="srkn-spark-halo" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.8" result="glow"/><feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><style>
+/* by SRKN — quiet, asynchronous highlights; one icon at a time. */
+.srkn-icon-glow { transform-box:fill-box; transform-origin:center; animation-duration:11.79s; animation-timing-function:ease-in-out; animation-iteration-count:infinite; }
+.srkn-icon-1 { animation-name:srkn-icon-1-glow; }
+@keyframes srkn-icon-1-glow {
+  0%, 100%, 2.03562%, 12.72265%, 47.83715%, 59.96607% { transform:scale(1); filter:drop-shadow(0 0 0 rgba(255,244,202,0)); }
+  6.31043%, 8.76845% { transform:scale(1.08); filter:drop-shadow(0 0 7px rgba(255,244,202,.84)) drop-shadow(0 0 14px rgba(255,206,111,.48)); }
+  52.68872%, 55.47837% { transform:scale(1.06); filter:drop-shadow(0 0 6px rgba(255,244,202,.70)) drop-shadow(0 0 12px rgba(255,206,111,.37)); }
+}
+.srkn-icon-2 { animation-name:srkn-icon-2-glow; }
+@keyframes srkn-icon-2-glow {
+  0%, 100%, 16.87871%, 28.66836%, 66.41221%, 77.43851% { transform:scale(1); filter:drop-shadow(0 0 0 rgba(255,244,202,0)); }
+  21.59457%, 24.30619% { transform:scale(1.08); filter:drop-shadow(0 0 7px rgba(255,244,202,.84)) drop-shadow(0 0 14px rgba(255,206,111,.48)); }
+  70.82273%, 73.35878% { transform:scale(1.06); filter:drop-shadow(0 0 6px rgba(255,244,202,.70)) drop-shadow(0 0 12px rgba(255,206,111,.37)); }
+}
+.srkn-icon-3 { animation-name:srkn-icon-3-glow; }
+@keyframes srkn-icon-3-glow {
+  0%, 100%, 34.26633%, 44.27481%, 82.27311%, 92.79050% { transform:scale(1); filter:drop-shadow(0 0 0 rgba(255,244,202,0)); }
+  38.26972%, 40.57167% { transform:scale(1.08); filter:drop-shadow(0 0 7px rgba(255,244,202,.84)) drop-shadow(0 0 14px rgba(255,206,111,.48)); }
+  86.48007%, 88.89907% { transform:scale(1.06); filter:drop-shadow(0 0 6px rgba(255,244,202,.70)) drop-shadow(0 0 12px rgba(255,206,111,.37)); }
+}
+.srkn-spark {
+  display:inline; opacity:0;
+  transform-box:fill-box; transform-origin:center;
+  animation:srkn-independent-twinkle 11.3s ease-in-out .65s infinite;
+}
+/* Uneven, independent sparkle cadence; includes one brief secondary twinkle. */
+@keyframes srkn-independent-twinkle {
+  0%, 2%, 11%, 46%, 55%, 58%, 64%, 100% { opacity:0; transform:scale(.55); }
+  5%, 7% { opacity:1; transform:scale(1); }
+  50%, 52% { opacity:.95; transform:scale(1); }
+  60% { opacity:.58; transform:scale(.76); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .srkn-icon-glow { animation:none !important; }
+  .srkn-spark { display:none !important; animation:none !important; }
+}
+
+</style><g clip-path="url(#clip)" font-family="Arial, DejaVu Sans, sans-serif"><rect width="1440" height="320" fill="url(#bg)"/><rect width="8" height="320" fill="#ED7100"/><rect x="900" width="540" height="320" fill="url(#grid)"/><path d="M920 0L840 320M1130 0L1050 320M1360 0L1280 320" stroke="#B5C7D9" opacity=".045" fill="none" stroke-width="2"/><text x="44" y="46" font-size="16" font-weight="700" fill="#FF9900" letter-spacing="2">AWS TRAINING  |  CLOUD ENGINEERING PORTFOLIO</text><text x="42" y="125" font-size="53" font-weight="700" fill="#F3F6FA">Amazon EC2 Bootstrapping</text><text x="44" y="169" font-size="28" fill="#C9D4E0">Automated server initialization</text><rect x="44" y="195" width="66" height="4" rx="2" fill="#ED7100"/><text x="44" y="232" font-size="16" font-weight="600" fill="#A9B8C9" letter-spacing="1.4">USER DATA  /  LINUX  /  APACHE</text><path d="M44 266H1396" stroke="#B5C7D9" opacity=".16"/><g><title>EC2</title><g class="srkn-icon-glow srkn-icon-1"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 80 80" version="1.1" x="1048" y="79.0">
     <title>Icon-Architecture/64/Arch_Amazon-EC2_64</title>
     <g id="aws0-2" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
         <g id="aws0-3" fill="#ED7100">
@@ -6,7 +44,7 @@
         </g>
         <path d="M27,53 L52,53 L52,28 L27,28 L27,53 Z M54,28 L58,28 L58,30 L54,30 L54,34 L58,34 L58,36 L54,36 L54,39 L58,39 L58,41 L54,41 L54,45 L58,45 L58,47 L54,47 L54,51 L58,51 L58,53 L54,53 L54,53.136 C54,54.164 53.164,55 52.136,55 L52,55 L52,59 L50,59 L50,55 L46,55 L46,59 L44,59 L44,55 L41,55 L41,59 L39,59 L39,55 L35,55 L35,59 L33,59 L33,55 L29,55 L29,59 L27,59 L27,55 L26.864,55 C25.836,55 25,54.164 25,53.136 L25,53 L22,53 L22,51 L25,51 L25,47 L22,47 L22,45 L25,45 L25,41 L22,41 L22,39 L25,39 L25,36 L22,36 L22,34 L25,34 L25,30 L22,30 L22,28 L25,28 L25,27.864 C25,26.836 25.836,26 26.864,26 L27,26 L27,22 L29,22 L29,26 L33,26 L33,22 L35,22 L35,26 L39,26 L39,22 L41,22 L41,26 L44,26 L44,22 L46,22 L46,26 L50,26 L50,22 L52,22 L52,26 L52.136,26 C53.164,26 54,26.836 54,27.864 L54,28 Z M41,65.876 C41,65.944 40.944,66 40.876,66 L14.124,66 C14.056,66 14,65.944 14,65.876 L14,39.124 C14,39.056 14.056,39 14.124,39 L20,39 L20,37 L14.124,37 C12.953,37 12,37.953 12,39.124 L12,65.876 C12,67.047 12.953,68 14.124,68 L40.876,68 C42.047,68 43,67.047 43,65.876 L43,61 L41,61 L41,65.876 Z M68,14.124 L68,40.876 C68,42.047 67.047,43 65.876,43 L60,43 L60,41 L65.876,41 C65.944,41 66,40.944 66,40.876 L66,14.124 C66,14.056 65.944,14 65.876,14 L39.124,14 C39.056,14 39,14.056 39,14.124 L39,20 L37,20 L37,14.124 C37,12.953 37.953,12 39.124,12 L65.876,12 C67.047,12 68,12.953 68,14.124 L68,14.124 Z" id="aws0-5" fill="#FFFFFF"/>
     </g>
-</svg><text x="1112.0" y="235" text-anchor="middle" font-size="17" font-weight="600" fill="#DDE6EF">EC2</text></g><g><title>S3</title><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="84" height="84" viewBox="0 0 80 80" version="1.1" x="1198" y="101.0">
+</svg></g><text x="1112.0" y="235" text-anchor="middle" font-size="17" font-weight="600" fill="#DDE6EF">EC2</text></g><g><title>S3</title><g class="srkn-icon-glow srkn-icon-2"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="84" height="84" viewBox="0 0 80 80" version="1.1" x="1198" y="101.0">
     <title>Icon-Architecture/64/Arch_Amazon-Simple-Storage-Service_64</title>
     <g id="aws1-2" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
         <g id="aws1-3" fill="#7AA116">
@@ -16,7 +54,7 @@
             <path d="M47.836,30.893 L48.22,28.189 C51.761,30.31 51.807,31.186 51.8060132,31.21 C51.8,31.215 51.196,31.719 47.836,30.893 L47.836,30.893 Z M45.893,30.353 C39.773,28.501 31.25,24.591 27.801,22.961 C27.801,22.947 27.805,22.934 27.805,22.92 C27.805,21.595 26.727,20.517 25.401,20.517 C24.077,20.517 22.999,21.595 22.999,22.92 C22.999,24.245 24.077,25.323 25.401,25.323 C25.983,25.323 26.511,25.106 26.928,24.761 C30.986,26.682 39.443,30.535 45.608,32.355 L43.17,49.561 C43.163,49.608 43.16,49.655 43.16,49.702 C43.16,51.217 36.453,54 25.494,54 C14.419,54 7.641,51.217 7.641,49.702 C7.641,49.656 7.638,49.611 7.632,49.566 L2.538,12.359 C6.947,15.394 16.43,17 25.5,17 C34.556,17 44.023,15.4 48.441,12.374 L45.893,30.353 Z M2,8.478 C2.072,7.162 9.634,2 25.5,2 C41.364,2 48.927,7.161 49,8.478 L49,8.927 C48.13,11.878 38.33,15 25.5,15 C12.648,15 2.843,11.868 2,8.913 L2,8.478 Z M51,8.5 C51,5.035 41.066,0 25.5,0 C9.934,0 0,5.035 0,8.5 L0.094,9.254 L5.642,49.778 C5.775,54.31 17.861,56 25.494,56 C34.966,56 45.029,53.822 45.159,49.781 L47.555,32.884 C48.888,33.203 49.985,33.366 50.866,33.366 C52.049,33.366 52.849,33.077 53.334,32.499 C53.732,32.025 53.884,31.451 53.77,30.84 C53.511,29.456 51.868,27.964 48.522,26.055 L50.898,9.293 L51,8.5 Z" id="aws1-6"/>
         </g>
     </g>
-</svg><text x="1240.0" y="235" text-anchor="middle" font-size="17" font-weight="600" fill="#DDE6EF">S3</text></g><g><title>IAM</title><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="84" height="84" viewBox="0 0 80 80" version="1.1" x="1304" y="101.0">
+</svg></g><text x="1240.0" y="235" text-anchor="middle" font-size="17" font-weight="600" fill="#DDE6EF">S3</text></g><g><title>IAM</title><g class="srkn-icon-glow srkn-icon-3"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="84" height="84" viewBox="0 0 80 80" version="1.1" x="1304" y="101.0">
     <title>Icon-Architecture/64/Arch_AWS-Identity-and-Access-Management_64</title>
     <g id="aws2-2" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
         <g id="aws2-3" fill="#DD344C">
@@ -24,4 +62,4 @@
         </g>
         <path d="M14,59 L66,59 L66,21 L14,21 L14,59 Z M68,20 L68,60 C68,60.552 67.553,61 67,61 L13,61 C12.447,61 12,60.552 12,60 L12,20 C12,19.448 12.447,19 13,19 L67,19 C67.553,19 68,19.448 68,20 L68,20 Z M44,48 L59,48 L59,46 L44,46 L44,48 Z M57,42 L62,42 L62,40 L57,40 L57,42 Z M44,42 L52,42 L52,40 L44,40 L44,42 Z M29,46 C29,45.449 28.552,45 28,45 C27.448,45 27,45.449 27,46 C27,46.551 27.448,47 28,47 C28.552,47 29,46.551 29,46 L29,46 Z M31,46 C31,47.302 30.161,48.401 29,48.816 L29,51 L27,51 L27,48.815 C25.839,48.401 25,47.302 25,46 C25,44.346 26.346,43 28,43 C29.654,43 31,44.346 31,46 L31,46 Z M19,53.993 L36.994,54 L36.996,50 L33,50 L33,48 L36.996,48 L36.998,45 L33,45 L33,43 L36.999,43 L37,40.007 L19.006,40 L19,53.993 Z M22,38.001 L34,38.006 L34,31 C34.001,28.697 31.197,26.677 28,26.675 L27.996,26.675 C24.804,26.675 22.004,28.696 22.002,31 L22,38.001 Z M17,54.992 L17.006,39 C17.006,38.734 17.111,38.48 17.299,38.292 C17.486,38.105 17.741,38 18.006,38 L20,38.001 L20.002,31 C20.004,27.512 23.59,24.675 27.996,24.675 L28,24.675 C32.412,24.677 36.001,27.515 36,31 L36,38.007 L38,38.008 C38.553,38.008 39,38.456 39,39.008 L38.994,55 C38.994,55.266 38.889,55.52 38.701,55.708 C38.514,55.895 38.259,56 37.994,56 L18,55.992 C17.447,55.992 17,55.544 17,54.992 L17,54.992 Z M60,36 L62,36 L62,34 L60,34 L60,36 Z M44,36 L55,36 L55,34 L44,34 L44,36 Z" id="aws2-5" fill="#FFFFFF"/>
     </g>
-</svg><text x="1346.0" y="235" text-anchor="middle" font-size="17" font-weight="600" fill="#DDE6EF">IAM</text></g><text x="1321" y="299" text-anchor="end" font-size="22" font-weight="600" fill="#F3F6FA">by</text><text x="1396" y="299" text-anchor="end" font-size="22" fill="#FF9900" font-weight="800" letter-spacing="1">SRKN</text></g></svg>
+</svg></g><text x="1346.0" y="235" text-anchor="middle" font-size="17" font-weight="600" fill="#DDE6EF">IAM</text></g><text x="1321" y="299" text-anchor="end" font-size="22" font-weight="600" fill="#F3F6FA">by</text><text x="1396" y="299" text-anchor="end" font-size="22" fill="#FF9900" font-weight="800" letter-spacing="1">SRKN</text></g><g class="srkn-spark" display="none" opacity="0" aria-hidden="true" pointer-events="none" filter="url(#srkn-spark-halo)"><path d="M1411 278 Q1411.9 285.1 1418 286 Q1411.9 286.9 1411 294 Q1410.1 286.9 1404 286 Q1410.1 285.1 1411 278Z" fill="#FFD18A"/><circle cx="1421" cy="279" r="1.35" fill="#FFEDD0" opacity=".8"/></g></svg>

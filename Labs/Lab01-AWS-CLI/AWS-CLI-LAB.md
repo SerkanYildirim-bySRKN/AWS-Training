@@ -1,4 +1,4 @@
-![AWS CLI Lab Guide banner](../../assets/aws-cli-lab-banner.svg)
+[![AWS CLI Lab Guide banner](../../assets/aws-cli-lab-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/aws-cli-lab-banner.svg)
 
 # AWS CLI Lab
 **NETWORKING / IAM / EC2 / AWS CLI / AMAZON S3**

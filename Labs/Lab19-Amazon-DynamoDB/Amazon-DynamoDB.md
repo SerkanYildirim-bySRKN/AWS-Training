@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/dynamodb-banner.svg" alt="AWS Training by SRKN — Amazon DynamoDB" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/dynamodb-banner.svg"><img src="../../assets/dynamodb-banner.svg" alt="AWS Training by SRKN — Amazon DynamoDB" width="850"></a></p>
 
 # Amazon DynamoDB — NoSQL Data Modeling, Queries & Secondary Indexes
 **AMAZON DYNAMODB / NOSQL / COMPOSITE KEYS / GSI / PARTIQL / CLOUDWATCH**

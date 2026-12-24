@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/amazon-efs-banner.svg" alt="AWS Training by SRKN — Amazon Elastic File System (EFS)" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/amazon-efs-banner.svg"><img src="../../assets/amazon-efs-banner.svg" alt="AWS Training by SRKN — Amazon Elastic File System (EFS)" width="850"></a></p>
 
 # Amazon Elastic File System (EFS)
 **SHARED FILE STORAGE / NFS / TLS / MULTI-AZ / EC2**

@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/amazon-sqs-sns-banner.svg" alt="Amazon SQS and SNS — Event-Driven Messaging Lab banner" width="940"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/amazon-sqs-sns-banner.svg"><img src="../../assets/amazon-sqs-sns-banner.svg" alt="Amazon SQS and SNS — Event-Driven Messaging Lab banner" width="940"></a></p>
 
 # Amazon SQS & SNS — Event-Driven Messaging Lab
 

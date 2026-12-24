@@ -1,4 +1,4 @@
-![Amazon CloudWatch Custom Metrics and Alarming](../../assets/cloudwatch-custom-metrics-banner.svg)
+[![Amazon CloudWatch Custom Metrics and Alarming](../../assets/cloudwatch-custom-metrics-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/cloudwatch-custom-metrics-banner.svg)
 
 # Amazon CloudWatch Custom Metrics and Alarming Lab
 **MONITORING / AMAZON CLOUDWATCH / AMAZON VPC / EC2 / AMAZON LINUX 2023 / IAM / CLOUDWATCH AGENT / AMAZON SNS**

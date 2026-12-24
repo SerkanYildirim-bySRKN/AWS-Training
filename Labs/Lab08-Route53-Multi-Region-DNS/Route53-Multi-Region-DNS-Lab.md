@@ -1,4 +1,4 @@
-![AWS Training by SRKN — Amazon Route 53 Multi-Region DNS Routing](../../assets/route53-multi-region-banner.svg)
+[![AWS Training by SRKN — Amazon Route 53 Multi-Region DNS Routing](../../assets/route53-multi-region-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/route53-multi-region-banner.svg)
 
 # Amazon Route 53 — Multi-Region DNS Routing
 

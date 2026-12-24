@@ -1,4 +1,4 @@
-![CloudFormation Multi-Region Web Infrastructure banner](../../assets/cloudformation-multi-region-banner.svg)
+[![CloudFormation Multi-Region Web Infrastructure banner](../../assets/cloudformation-multi-region-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/cloudformation-multi-region-banner.svg)
 
 # AWS CloudFormation — Automated Multi-Region Web Infrastructure
 

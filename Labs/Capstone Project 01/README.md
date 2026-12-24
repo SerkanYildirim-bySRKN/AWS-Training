@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/project-banner.svg" alt="CloudOps Enterprise — AWS architecture capstone" width="1100"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Capstone%20Project%2001/assets/project-banner.svg"><img src="assets/project-banner.svg" alt="CloudOps Enterprise — AWS architecture capstone" width="1100"></a></p>
 
 # AITS — CloudOps Enterprise | AWS Cloud Architecture
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/global-accelerator-banner.svg" alt="AWS Training by SRKN — AWS Global Accelerator" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/global-accelerator-banner.svg"><img src="../../assets/global-accelerator-banner.svg" alt="AWS Training by SRKN — AWS Global Accelerator" width="850"></a></p>
 
 # AWS Global Accelerator
 **ANYCAST / TCP / HEALTH CHECKS / MULTI-AZ FAILOVER**

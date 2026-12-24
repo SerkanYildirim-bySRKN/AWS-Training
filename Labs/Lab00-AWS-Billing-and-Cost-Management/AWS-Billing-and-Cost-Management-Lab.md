@@ -1,4 +1,4 @@
-![AWS Training — Lab 00: Billing and Cost Management](../../assets/billing-cost-management-banner.svg)
+[![AWS Training — Lab 00: Billing and Cost Management](../../assets/billing-cost-management-banner.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/billing-cost-management-banner.svg)
 
 # AWS Billing, Budgets & Cost Management
 **FINOPS / AWS BILLING / AWS BUDGETS / COST ANOMALY DETECTION / COST ALLOCATION**

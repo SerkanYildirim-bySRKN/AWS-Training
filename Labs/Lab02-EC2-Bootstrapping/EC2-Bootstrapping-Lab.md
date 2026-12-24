@@ -1,4 +1,4 @@
-![EC2 Bootstrapping Lab Banner](../../assets/ec2-bootstrapping-lab.svg)
+[![EC2 Bootstrapping Lab Banner](../../assets/ec2-bootstrapping-lab.svg)](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/ec2-bootstrapping-lab.svg)
 
 # EC2 Bootstrapping Lab
 **AMAZON EC2 / USER DATA / AMAZON LINUX 2023 / APACHE HTTP SERVER / IAM / AMAZON S3 / IMDSv2 / EBS**

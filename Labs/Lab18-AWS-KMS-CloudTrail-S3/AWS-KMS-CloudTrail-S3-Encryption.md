@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/kms-cloudtrail-s3-banner.svg" alt="AWS Training by SRKN — AWS KMS, CloudTrail and S3 Encryption" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/kms-cloudtrail-s3-banner.svg"><img src="../../assets/kms-cloudtrail-s3-banner.svg" alt="AWS Training by SRKN — AWS KMS, CloudTrail and S3 Encryption" width="850"></a></p>
 
 # AWS KMS, CloudTrail & S3 Encryption
 **SECURITY / AWS KMS / AMAZON S3 / IAM / CLOUDTRAIL / ENVELOPE ENCRYPTION**

@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/s3-object-storage-banner.svg" alt="AWS Training by SRKN — Amazon S3" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/s3-object-storage-banner.svg"><img src="../../assets/s3-object-storage-banner.svg" alt="AWS Training by SRKN — Amazon S3" width="850"></a></p>
 
 # Amazon S3 — Object Storage, Security & Lifecycle Management
 **AMAZON S3 / OBJECT STORAGE / IAM / SSE-S3 / VERSIONING / LIFECYCLE / METADATA**

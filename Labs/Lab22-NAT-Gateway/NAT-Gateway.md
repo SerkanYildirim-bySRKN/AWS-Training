@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/nat-gateway-banner.svg" alt="AWS Training by SRKN — AWS NAT Gateway" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/nat-gateway-banner.svg"><img src="../../assets/nat-gateway-banner.svg" alt="AWS Training by SRKN — AWS NAT Gateway" width="850"></a></p>
 
 # AWS NAT Gateway
 **AMAZON VPC / NAT GATEWAY / ELASTIC IP / EC2 / SSH / ROUTING**

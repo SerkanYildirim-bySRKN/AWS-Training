@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/eip-lab-banner.svg" alt="AWS Training by SRKN — Amazon EC2 Elastic IP Addresses" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/eip-lab-banner.svg"><img src="../../assets/eip-lab-banner.svg" alt="AWS Training by SRKN — Amazon EC2 Elastic IP Addresses" width="850"></a></p>
 
 # Amazon EC2 Elastic IP Addresses — Static Public IPv4 Lab
 **AMAZON EC2 / ELASTIC IP / PUBLIC IPv4 / ASSOCIATION / NETWORKING**

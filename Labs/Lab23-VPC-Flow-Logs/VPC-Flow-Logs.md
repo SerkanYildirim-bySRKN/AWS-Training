@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/vpc-flow-logs-banner.svg" alt="AWS Training by SRKN — Amazon VPC Flow Logs" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/vpc-flow-logs-banner.svg"><img src="../../assets/vpc-flow-logs-banner.svg" alt="AWS Training by SRKN — Amazon VPC Flow Logs" width="850"></a></p>
 
 # Amazon VPC Flow Logs
 **VPC FLOW LOGS / IAM / CLOUDWATCH / AWS CLI / LOG ANALYTICS**

@@ -1,4 +1,4 @@
-<p align="center"><img src="../../assets/keypair-lab-banner.svg" alt="AWS Training by SRKN — Amazon EC2 Key Pairs" width="850"></p>
+<p align="center"><a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/keypair-lab-banner.svg"><img src="../../assets/keypair-lab-banner.svg" alt="AWS Training by SRKN — Amazon EC2 Key Pairs" width="850"></a></p>
 
 # Amazon EC2 Key Pairs — RSA Authentication Lab
 **AMAZON EC2 / RSA KEY PAIRS / OPENSSH / WINDOWS PASSWORD DECRYPTION**
