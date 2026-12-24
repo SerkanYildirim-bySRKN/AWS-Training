@@ -29,12 +29,12 @@ I designed, deployed and validated a highly available, Multi-AZ AWS architecture
 [View the complete project](Labs/Capstone%20Project%2001/README.md) · [Project highlights](#capstone-projects)
 
 <p align="center">
-  <a href="https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html">
+  <a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html">
     <img src="assets/AITS-AWS-Architecture.gif" alt="AITS — AWS architecture walkthrough" width="100%">
   </a>
 </p>
 
-**[Launch Interactive Architecture Explorer](https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html)** · [Explore the complete AITS project](Labs/Capstone%20Project%2001/README.md) · [Video walkthrough](assets/AITS-AWS-Architecture.mp4)
+**[Launch Interactive Architecture Explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html)** · [Explore the complete AITS project](Labs/Capstone%20Project%2001/README.md) · [Video walkthrough](assets/AITS-AWS-Architecture.mp4)
 
 Explore the architecture, service configurations, access controls and connected traffic paths. The interactive explorer presents the deployed design using official AWS icons, four focused views and both dark and light themes.
 

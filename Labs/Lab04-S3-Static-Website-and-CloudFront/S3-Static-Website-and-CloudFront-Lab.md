@@ -29,12 +29,12 @@ I also enabled included CloudFront security protections in AWS WAF monitor mode 
 The following diagram represents the **working lab architecture**. The EC2 instance was used to create and upload the HTML file; **CloudFront's origin was the S3 website endpoint, not EC2**. The diagram documents what was built, and does not imply that cleanup has been completed.
 
 <p align="center">
-  <a href="https://serkanyildirim-github.github.io/AWS-Training/Labs/Lab04-S3-Static-Website-and-CloudFront/architecture/Lab04-Architecture-Explorer.html">
+  <a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Lab04-S3-Static-Website-and-CloudFront/architecture/Lab04-Architecture-Explorer.html">
     <img src="architecture/Lab04-Architecture.png" alt="AWS architecture: browser HTTPS to CloudFront, HTTP to the S3 website origin, and EC2 CLI publishing" width="100%">
   </a>
 </p>
 
-**[Launch Interactive Architecture Explorer](https://serkanyildirim-github.github.io/AWS-Training/Labs/Lab04-S3-Static-Website-and-CloudFront/architecture/Lab04-Architecture-Explorer.html)**
+**[Launch Interactive Architecture Explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Lab04-S3-Static-Website-and-CloudFront/architecture/Lab04-Architecture-Explorer.html)**
 
 Explore four architecture views — Overview, Publishing &amp; Recovery, Security &amp; Access, and Verification — using official AWS architecture icons. Select any component to inspect its purpose, observed configuration, security implications, and workflow. Dark and light themes are available. The diagram is a representation of the documented deployment, not live AWS infrastructure.
 

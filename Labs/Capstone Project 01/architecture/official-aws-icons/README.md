@@ -11,4 +11,4 @@ These four diagrams supplement the original detailed Mermaid, Graphviz and SVG a
 
 The graphics are the original official AWS icon artwork supplied in the project's July 31, 2026 icon package. Icon provenance and rebuild sources are included in [animation-source](../animation-source/README.md) and [explorer-source](../explorer-source/README.md). Request and data paths are illustrative; dashed security and encryption relationships are not packet paths.
 
-[Launch interactive architecture explorer](https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html) (available after GitHub Pages deployment).
+[Launch interactive architecture explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html) (available after GitHub Pages deployment).

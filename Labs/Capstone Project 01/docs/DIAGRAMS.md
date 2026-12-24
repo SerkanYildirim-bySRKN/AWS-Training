@@ -1,6 +1,6 @@
 # Architecture diagrams
 
-[Interactive Architecture Explorer](https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html) · [Official AWS icon diagram collection](../architecture/official-aws-icons/README.md)
+[Interactive Architecture Explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html) · [Official AWS icon diagram collection](../architecture/official-aws-icons/README.md)
 
 The interactive explorer and new official icon views complement the original engineering diagrams below.
 

@@ -62,7 +62,7 @@ The diagram illustrates the deployed topology, including the request path, regio
 
 <p align="center"><img src="../../assets/AITS-AWS-Architecture.gif" alt="AITS AWS architecture — animated request, data and recovery flows" width="1000"></p>
 
-**[Launch the Interactive Architecture Explorer](https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html)**
+**[Launch the Interactive Architecture Explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html)**
 
 Select any infrastructure component to inspect its purpose, actual configuration, access controls and connected services. The explorer includes dark and light themes and four architecture views. It documents the configured infrastructure; the animated flows are illustrative rather than live monitoring.
 
