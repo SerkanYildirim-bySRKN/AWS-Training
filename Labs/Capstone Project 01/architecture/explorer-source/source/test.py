@@ -42,6 +42,9 @@ for k,value in data['icons'].items():
 assert not re.search(r'<(?:script|link)[^>]+(?:src|href)=["\']https?',src,re.I)
 assert 'data-theme="dark"' in src and 'id="drawer" aria-hidden="true"' in src
 assert 'localStorage' in src
+assert '<span class="portfolio-signature" aria-label="by SRKN"><span>by</span><strong>SRKN</strong></span>' in src
+assert 'SRKN Branding' not in src
+assert src.index('class="portfolio-signature"') > src.index('<footer class="footer">')
 # Validate both script blocks with Node syntax checker.
 for i,s in enumerate(re.findall(r'<script>(.*?)</script>',src,re.S)):
  p=ROOT/'source'/f'.check-script-{i}.js';p.write_text(s)

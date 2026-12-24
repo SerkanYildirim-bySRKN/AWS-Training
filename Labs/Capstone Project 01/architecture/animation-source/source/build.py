@@ -55,7 +55,8 @@ def start(title):
  body=rect(0,0,1600,900,'#071321',r=0)+f'<image x="28" y="12" width="98" height="81" xlink:href="data:image/png;base64,{logo}"/>'+t(146,46,title,32)+t(147,78,'Awesome IT Support    /    AWS Cloud Infrastructure    /    us-east-1',18,'#a0bacf',400)
  for x,c,a in zip([912,1040,1156,1280,1448],[B,G,O,P,R],['Request','Data','Egress','Operations','Security']):body+=f'<circle cx="{x}" cy="53" r="5" fill="{c}"/>'+t(x+13,59,a,16)
 def save(name):
- svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" font-family="Arial, sans-serif"><defs>'+''.join(f'<marker id="m{c[1:]}" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="{c}"/></marker>' for c in [B,G,O,P,R])+'</defs>'+body+'</svg>'
+ signature='<text x="1565" y="869" font-size="22" font-weight="700" text-anchor="end" fill="#ffffff" class="portfolio-signature" aria-label="by SRKN"><tspan>by</tspan><tspan dx="5" fill="#f7a22b" font-weight="800">SRKN</tspan></text>'
+ svg='<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" font-family="Arial, sans-serif"><defs>'+''.join(f'<marker id="m{c[1:]}" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="{c}"/></marker>' for c in [B,G,O,P,R])+'</defs>'+body+signature+'</svg>'
  Path('assets/'+name+'.svg').write_text(svg)
  maps.append([svg,paths])
 maps=[]

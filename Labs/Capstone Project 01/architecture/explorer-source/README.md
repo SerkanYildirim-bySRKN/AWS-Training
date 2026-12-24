@@ -32,3 +32,7 @@ Run `python source/build.py` to regenerate `index.html` and the named standalone
 All configuration descriptions are based on the project's V3.1 CloudFormation definition and architecture documentation. Environment-specific viewer IPv4 allowlists, account identifiers and notification recipients are intentionally excluded. AWS artwork comes from the project-supplied icon package and remains unmodified. AWS marks belong to Amazon Web Services.
 
 This presentation documents the configured architecture and its demonstrated single-server recovery boundary, not a formal production SLA or a comprehensive security audit.
+
+## Portfolio signature
+
+The AITS identity remains the project brand. The discreet **by SRKN** signature appears in the lower-right footer, white and orange in dark mode with contrast-adjusted colors in light mode. The explorer does not use LabXX identifiers in its visual titles.
