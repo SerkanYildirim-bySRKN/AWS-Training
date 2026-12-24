@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AITS · AWS architecture</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071321;color:#e6f4ff;font:16px Arial}nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 2%;background:#0c1c2e}button,select{background:#12263d;color:inherit;border:1px solid #39526b;border-radius:7px;padding:9px 13px;font:inherit;cursor:pointer}button:hover,button.on{background:#65cdff;color:#071321}main{overflow:auto;height:calc(100dvh - 120px);display:grid;align-items:center}svg{display:block;margin:auto}small{margin-left:auto;color:#c1d3e5}@media(max-width:850px){main{height:60dvh}button,select{font-size:13px;padding:6px}small{display:none}}
+</style><nav id="tabs"><small id="note">Illustrative traffic · Offline</small></nav><main id="stage"></main><footer><button id="play">Pause</button><select aria-label="Traffic scenario" id="pick"></select><button id="minus">−</button><button id="fit">Fit</button><button id="plus">+</button><button id="full">Full screen</button><small id="counter"></small></footer>
+<script>
+const maps=MAPS_DATA, scenes=SCENES_DATA, $=id=>document.getElementById(id)
+let view=0,scene=0,zoom=1,playing=true,auto=true,t=0,prior=performance.now(),svg
+function size(){svg.style.width=Math.min($('stage').clientWidth,$('stage').clientHeight*16/9)*zoom+'px';svg.style.height='auto'}
+function draw(){
+ $('stage').innerHTML=maps[view][0];svg=$('stage').firstElementChild;size()
+ const path=maps[view][1],s=scenes[scene]
+ if(!view){
+ let texts=svg.querySelectorAll('text');texts[texts.length-2].textContent=s[0];texts[texts.length-1].textContent=s[1]
+ if(scene==4||scene==6||scene==7){
+ let el=scene==4?svg.querySelector('[id="40g336"]'):$('host0')
+ el.firstChild.setAttribute('stroke',scene==7?'#ffb453':'#ff778a');el.firstChild.setAttribute('stroke-width','3')
+ el.querySelector('text').textContent=scene==4?'Blocked':scene==6?'Terminated':'Starting EC2'
+ el.querySelectorAll('text')[2].textContent=scene==4?'IP outside allowlist':scene==6?'Removed from service':'Awaiting health checks'
+ }
+ }
+ const keys=view?Object.keys(path):s[2].split(' ')
+ for(let [idx,k] of keys.entries()){
+ let [c,pts]=path[k];if(!view&&scene===4)c='#ff778a'
+ let d='M'+pts.map(p=>p.join(' ')).join(' L')
+ svg.insertAdjacentHTML('beforeend','<g><circle r="10" opacity=".23" fill="'+c+'"/><circle r="5" stroke="white" fill="'+c+'"/><animateMotion begin="'+(-1.4+0.2*(view?idx%3:idx))+'s" dur="1.4s" repeatCount="indefinite" path="'+d+'"/></g>')
+ }
+ svg.pauseAnimations();svg.setCurrentTime(0);t=0
+ $('counter').textContent=view?'Route detail':(scene+1)+' / '+scenes.length
+ $('pick').hidden=!!view
+ document.querySelectorAll('nav button').forEach((e,i)=>e.classList.toggle('on',i===view))
+}
+;['Overview','Network','Data','Operations'].forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onclick=()=>{view=i;zoom=1;draw()};$('tabs').insertBefore(b,$('note'))})
+$('pick').add(new Option('Play all scenarios',-1));scenes.forEach((s,i)=>$('pick').add(new Option(s[0],i)))
+$('pick').onchange=()=>{auto=$('pick').value==-1;scene=auto?0:+$('pick').value;draw()}
+$('play').onclick=()=>{playing=!playing;$('play').textContent=playing?'Pause':'Play'}
+$('plus').onclick=()=>{zoom=Math.min(4,zoom+.35);size()};$('minus').onclick=()=>{zoom=Math.max(.65,zoom-.35);size()};$('fit').onclick=()=>{zoom=1;size()}
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+window.onresize=size
+function tick(now){if(playing){t+=(now-prior)/1000;if(t>=4.2&&auto&&!view){scene=(scene+1)%scenes.length;draw()}svg.setCurrentTime(t)}prior=now;requestAnimationFrame(tick)}
+draw();requestAnimationFrame(tick)
+</script></html>

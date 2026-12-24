@@ -1,0 +1,1827 @@
+# AITS | AwesomeITSupport - CloudOps Enterprise V3.1 (VPC Origins)
+# Fresh stack in us-east-1 only; verify account prerequisites first.
+# Viewer HTTPS uses the CloudFront default certificate. The ALB is INTERNAL (private
+# subnets, no public IP) and is reachable only through a CloudFront VPC origin.
+# Initial ALB ingress uses the verified us-east-1 IPv4 CloudFront managed prefix list.
+# After origin creation, update CloudFrontOriginSecurityGroupId to the service-managed SG in this VPC.
+# Before deleting the stack, reset that parameter to blank to release the SG reference.
+# Synthetic data only: no application login, tenant isolation or end-to-end TLS.
+# Edge WAF always enforces IPv4 allowlist and rate limit; managed rules start COUNT.
+# Optional regional WAF and multi-Region CloudTrail default enabled.
+# Data and audit KMS keys, ticket table and attachment/audit buckets are retained.
+# GuardDuty and Config are account-level setup tasks, not managed by this stack.
+# CloudFront VPC origin creation/deletion is slow (often 10-15+ minutes); be patient.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: AITS CloudOps Enterprise V3.1 - us-east-1 Multi-AZ private EC2/ALB/ASG, CloudFront, WAF, DynamoDB, S3, KMS, CloudWatch
+  and optional CloudTrail. Restricted synthetic-data demo.
+Parameters:
+  TeamCidr1:
+    Type: String
+    Description: Authorized viewer IPv4 CIDR 1 for CloudFront WAF (/32 recommended).
+    AllowedPattern: (?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:2[4-9]|3[0-2])
+  TeamCidr2:
+    Type: String
+    Description: Authorized viewer IPv4 CIDR 2 for CloudFront WAF (/32 recommended). Optional.
+    AllowedPattern: (?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:2[4-9]|3[0-2]))?
+    Default: ''
+  TeamCidr3:
+    Type: String
+    Description: Authorized viewer IPv4 CIDR 3 for CloudFront WAF (/32 recommended). Optional.
+    AllowedPattern: (?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:2[4-9]|3[0-2]))?
+    Default: ''
+  TeamCidr4:
+    Type: String
+    Description: Authorized viewer IPv4 CIDR 4 for CloudFront WAF (/32 recommended). Optional.
+    AllowedPattern: (?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:2[4-9]|3[0-2]))?
+    Default: ''
+  TeamCidr5:
+    Type: String
+    Description: Authorized viewer IPv4 CIDR 5 for CloudFront WAF (/32 recommended). Optional.
+    AllowedPattern: (?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])/(?:2[4-9]|3[0-2]))?
+    Default: ''
+  AvailabilityZoneA:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1a
+    AllowedValues:
+    - us-east-1a
+    - us-east-1b
+    - us-east-1c
+    - us-east-1d
+    - us-east-1e
+    - us-east-1f
+    Description: First AZ in us-east-1.
+  AvailabilityZoneB:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1b
+    AllowedValues:
+    - us-east-1a
+    - us-east-1b
+    - us-east-1c
+    - us-east-1d
+    - us-east-1e
+    - us-east-1f
+    Description: Second, distinct AZ in us-east-1.
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+    - t3.micro
+    - t3.small
+    - t3.medium
+    - t3.large
+    Description: x86_64 burstable application instance type.
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Amazon Linux 2023 x86_64 public SSM parameter.
+  EnableWaf:
+    Type: String
+    Default: 'true'
+    AllowedValues:
+    - 'true'
+    - 'false'
+    Description: Attach additional regional WAF common managed rules in COUNT mode. Edge WAF is always enabled.
+  EnableCloudTrail:
+    Type: String
+    Default: 'true'
+    AllowedValues:
+    - 'true'
+    - 'false'
+    Description: Create a multi-Region management-event trail. Set false if an existing suitable trail already covers this
+      account.
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for CloudWatch alarms. Confirm SNS subscription after deployment.
+    AllowedPattern: '|[^\s@]+@[^\s@]+\.[^\s@]+'
+  ManagedRulesMode:
+    Type: String
+    Default: COUNT
+    AllowedValues:
+    - COUNT
+    - BLOCK
+    Description: 'CloudFront common managed rules: start COUNT, test, then BLOCK if safe. IP allowlist and rate limit always
+      block.'
+  ViewerRateLimit:
+    Type: Number
+    Default: 2000
+    MinValue: 10
+    MaxValue: 100000
+    Description: Maximum requests per viewer IP per 5-minute WAF evaluation window; approximate.
+  CloudFrontOriginSecurityGroupId:
+    Type: String
+    Default: ''
+    AllowedPattern: '|sg-[0-9a-f]{8}(?:[0-9a-f]{9})?'
+    Description: Leave blank for initial deployment. After provisioning, supply the CloudFront service-managed security group ID in this VPC to replace prefix-list ingress. Reset to blank before deletion.
+Rules:
+  DistinctAZs:
+    Assertions:
+    - Assert:
+        Fn::Not:
+        - Fn::Equals:
+          - Ref: AvailabilityZoneA
+          - Ref: AvailabilityZoneB
+      AssertDescription: Choose two distinct AZs in us-east-1.
+Conditions:
+  HasCloudFrontOriginSecurityGroup:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: CloudFrontOriginSecurityGroupId
+      - ''
+  HasTeam2:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: TeamCidr2
+      - ''
+  HasTeam3:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: TeamCidr3
+      - ''
+  HasTeam4:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: TeamCidr4
+      - ''
+  HasTeam5:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: TeamCidr5
+      - ''
+  UseWaf:
+    Fn::Equals:
+    - Ref: EnableWaf
+    - 'true'
+  UseTrail:
+    Fn::Equals:
+    - Ref: EnableCloudTrail
+    - 'true'
+  HasEmail:
+    Fn::Not:
+    - Fn::Equals:
+      - Ref: AlertEmail
+      - ''
+  BlockManagedRules:
+    Fn::Equals:
+    - Ref: ManagedRulesMode
+    - BLOCK
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-vpc
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-igw
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId:
+        Ref: Vpc
+      InternetGatewayId:
+        Ref: InternetGateway
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-public-rt
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId:
+        Ref: PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId:
+        Ref: InternetGateway
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Ref: AvailabilityZoneA
+      CidrBlock: 10.0.1.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-public-a
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Ref: AvailabilityZoneA
+      CidrBlock: 10.0.3.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-private-app-a
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PublicAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicSubnetA
+      RouteTableId:
+        Ref: PublicRouteTable
+  NatEipA:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-nat-eip-a
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  NatGatewayA:
+    Type: AWS::EC2::NatGateway
+    DependsOn:
+    - PublicDefaultRoute
+    - PublicAssociationA
+    Properties:
+      AllocationId:
+        Fn::GetAtt:
+        - NatEipA
+        - AllocationId
+      SubnetId:
+        Ref: PublicSubnetA
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-nat-a
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PrivateRouteTableA:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-private-rt-a
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PrivateDefaultRouteA:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: PrivateRouteTableA
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: NatGatewayA
+  PrivateAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PrivateSubnetA
+      RouteTableId:
+        Ref: PrivateRouteTableA
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Ref: AvailabilityZoneB
+      CidrBlock: 10.0.2.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-public-b
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId:
+        Ref: Vpc
+      AvailabilityZone:
+        Ref: AvailabilityZoneB
+      CidrBlock: 10.0.4.0/24
+      MapPublicIpOnLaunch: false
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-private-app-b
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PublicAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PublicSubnetB
+      RouteTableId:
+        Ref: PublicRouteTable
+  NatEipB:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-nat-eip-b
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  NatGatewayB:
+    Type: AWS::EC2::NatGateway
+    DependsOn:
+    - PublicDefaultRoute
+    - PublicAssociationB
+    Properties:
+      AllocationId:
+        Fn::GetAtt:
+        - NatEipB
+        - AllocationId
+      SubnetId:
+        Ref: PublicSubnetB
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-nat-b
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PrivateRouteTableB:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-private-rt-b
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  PrivateDefaultRouteB:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId:
+        Ref: PrivateRouteTableB
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId:
+        Ref: NatGatewayB
+  PrivateAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId:
+        Ref: PrivateSubnetB
+      RouteTableId:
+        Ref: PrivateRouteTableB
+  DynamoEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId:
+        Ref: Vpc
+      VpcEndpointType: Gateway
+      ServiceName:
+        Fn::Sub: com.amazonaws.${AWS::Region}.dynamodb
+      RouteTableIds:
+      - Ref: PrivateRouteTableA
+      - Ref: PrivateRouteTableB
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId:
+        Ref: Vpc
+      VpcEndpointType: Gateway
+      ServiceName:
+        Fn::Sub: com.amazonaws.${AWS::Region}.s3
+      RouteTableIds:
+      - Ref: PrivateRouteTableA
+      - Ref: PrivateRouteTableB
+  AlbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: 'AITS internal ALB: CloudFront origin access'
+      VpcId:
+        Ref: Vpc
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-alb-sg
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: 'AITS EC2: port 8000 from ALB only; no SSH'
+      VpcId:
+        Ref: Vpc
+      SecurityGroupIngress:
+      - IpProtocol: tcp
+        FromPort: 8000
+        ToPort: 8000
+        SourceSecurityGroupId:
+          Ref: AlbSecurityGroup
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-app-sg
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  DataKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: AITS customer-managed key for DynamoDB and application S3
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: EnableAccountIAMPolicies
+          Effect: Allow
+          Principal:
+            AWS:
+              Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+          Action: kms:*
+          Resource: '*'
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  TicketsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+      - AttributeName: TicketID
+        AttributeType: S
+      - AttributeName: TicketStatus
+        AttributeType: S
+      - AttributeName: CreatedAt
+        AttributeType: S
+      KeySchema:
+      - AttributeName: TicketID
+        KeyType: HASH
+      GlobalSecondaryIndexes:
+      - IndexName: StatusCreatedIndex
+        KeySchema:
+        - AttributeName: TicketStatus
+          KeyType: HASH
+        - AttributeName: CreatedAt
+          KeyType: RANGE
+        Projection:
+          ProjectionType: ALL
+      SSESpecification:
+        SSEEnabled: true
+        SSEType: KMS
+        KMSMasterKeyId:
+          Fn::GetAtt:
+          - DataKey
+          - Arn
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-tickets
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AttachmentsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+        - ServerSideEncryptionByDefault:
+            SSEAlgorithm: aws:kms
+            KMSMasterKeyID:
+              Fn::GetAtt:
+              - DataKey
+              - Arn
+          BucketKeyEnabled: true
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+        - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+        - Id: NoncurrentCleanup
+          Status: Enabled
+          NoncurrentVersionExpiration:
+            NoncurrentDays: 30
+        - Id: AbortMultipart
+          Status: Enabled
+          AbortIncompleteMultipartUpload:
+            DaysAfterInitiation: 7
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-attachments
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AttachmentsPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket:
+        Ref: AttachmentsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: DenyInsecureTransport
+          Effect: Deny
+          Principal: '*'
+          Action: s3:*
+          Resource:
+          - Fn::GetAtt:
+            - AttachmentsBucket
+            - Arn
+          - Fn::Sub: ${AttachmentsBucket.Arn}/*
+          Condition:
+            Bool:
+              aws:SecureTransport: 'false'
+  AppLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aits/${AWS::StackName}/application
+      RetentionInDays: 14
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  FlowLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName:
+        Fn::Sub: /aits/${AWS::StackName}/vpc-flow
+      RetentionInDays: 14
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  FlowLogRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: vpc-flow-logs.amazonaws.com
+          Action: sts:AssumeRole
+      Policies:
+      - PolicyName: FlowLogsDelivery
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            - logs:DescribeLogStreams
+            Resource:
+              Fn::GetAtt:
+              - FlowLogGroup
+              - Arn
+          - Effect: Allow
+            Action:
+            - logs:DescribeLogGroups
+            Resource: '*'
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  VpcFlowLog:
+    Type: AWS::EC2::FlowLog
+    Properties:
+      ResourceId:
+        Ref: Vpc
+      ResourceType: VPC
+      TrafficType: ALL
+      LogDestinationType: cloud-watch-logs
+      LogGroupName:
+        Ref: FlowLogGroup
+      DeliverLogsPermissionArn:
+        Fn::GetAtt:
+        - FlowLogRole
+        - Arn
+      MaxAggregationInterval: 60
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AppRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal:
+            Service: ec2.amazonaws.com
+          Action: sts:AssumeRole
+      ManagedPolicyArns:
+      - Fn::Sub: arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+      - PolicyName: AppDataAccess
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Effect: Allow
+            Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            Resource:
+              Fn::GetAtt:
+              - TicketsTable
+              - Arn
+          - Effect: Allow
+            Action:
+            - dynamodb:Query
+            Resource:
+            - Fn::GetAtt:
+              - TicketsTable
+              - Arn
+            - Fn::Sub: ${TicketsTable.Arn}/index/StatusCreatedIndex
+          - Effect: Allow
+            Action:
+            - s3:PutObject
+            - s3:GetObject
+            - s3:DeleteObject
+            Resource:
+              Fn::Sub: ${AttachmentsBucket.Arn}/attachments/*
+          - Effect: Allow
+            Action:
+            - kms:GenerateDataKey
+            - kms:Decrypt
+            Resource:
+              Fn::GetAtt:
+              - DataKey
+              - Arn
+            Condition:
+              StringEquals:
+                kms:ViaService:
+                  Fn::Sub: s3.${AWS::Region}.amazonaws.com
+          - Effect: Allow
+            Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+            - logs:DescribeLogStreams
+            Resource:
+              Fn::GetAtt:
+              - AppLogGroup
+              - Arn
+          - Effect: Allow
+            Action:
+            - logs:DescribeLogGroups
+            Resource: '*'
+          - Sid: SignalStackResource
+            Effect: Allow
+            Action: cloudformation:SignalResource
+            Resource:
+              Ref: AWS::StackId
+          - Sid: DynamoDBKeyAccess
+            Effect: Allow
+            Action:
+            - kms:Decrypt
+            - kms:DescribeKey
+            - kms:Encrypt
+            - kms:GenerateDataKey
+            Resource:
+              Fn::GetAtt:
+              - DataKey
+              - Arn
+            Condition:
+              StringEquals:
+                kms:ViaService:
+                  Fn::Sub: dynamodb.${AWS::Region}.amazonaws.com
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AppInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+      - Ref: AppRole
+  LoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Type: application
+      Scheme: internal
+      IpAddressType: ipv4
+      Subnets:
+      - Ref: PrivateSubnetA
+      - Ref: PrivateSubnetB
+      SecurityGroups:
+      - Ref: AlbSecurityGroup
+      LoadBalancerAttributes:
+      - Key: routing.http.drop_invalid_header_fields.enabled
+        Value: 'true'
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-alb
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId:
+        Ref: Vpc
+      Protocol: HTTP
+      Port: 8000
+      TargetType: instance
+      HealthCheckProtocol: HTTP
+      HealthCheckPath: /health
+      HealthCheckIntervalSeconds: 20
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher:
+        HttpCode: '200'
+      TargetGroupAttributes:
+      - Key: deregistration_delay.timeout_seconds
+        Value: '30'
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-tg
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn:
+        Ref: LoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+      - Type: forward
+        TargetGroupArn:
+          Ref: TargetGroup
+  AppLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId:
+          Ref: LatestAmiId
+        InstanceType:
+          Ref: InstanceType
+        IamInstanceProfile:
+          Arn:
+            Fn::GetAtt:
+            - AppInstanceProfile
+            - Arn
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          HttpPutResponseHopLimit: 1
+        NetworkInterfaces:
+        - DeviceIndex: 0
+          AssociatePublicIpAddress: false
+          Groups:
+          - Ref: AppSecurityGroup
+          DeleteOnTermination: true
+        BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 10
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+        Monitoring:
+          Enabled: true
+        TagSpecifications:
+        - ResourceType: instance
+          Tags:
+          - Key: Name
+            Value:
+              Fn::Sub: ${AWS::StackName}-app
+          - Key: Project
+            Value: AITS
+          - Key: Team
+            Value: AwesomeITSupport
+        - ResourceType: volume
+          Tags:
+          - Key: Name
+            Value:
+              Fn::Sub: ${AWS::StackName}-app-volume
+          - Key: Project
+            Value: AITS
+          - Key: Team
+            Value: AwesomeITSupport
+        UserData:
+          Fn::Base64:
+            Fn::Sub: |
+              #!/bin/bash
+              set -Eeuo pipefail
+              exec > >(tee -a /var/log/aits-bootstrap.log) 2>&1
+              signal_stack() {
+                rc=$?
+                if [ -x /opt/aws/bin/cfn-signal ]; then
+                  /opt/aws/bin/cfn-signal -e "$rc" --stack '${AWS::StackName}' --resource AppAutoScalingGroup --region '${AWS::Region}' || echo "CloudFormation signal failed"
+                fi
+              }
+              trap signal_stack EXIT
+              # NAT gateways provide outbound access for AL2023 repos, PyPI, SSM and CloudFormation signaling.
+              dnf install -y aws-cfn-bootstrap python3-pip amazon-cloudwatch-agent
+              systemctl enable --now amazon-ssm-agent
+              useradd --system --shell /sbin/nologin aits || true
+              install -d -o aits -g aits /opt/aits /var/log/aits
+              touch /var/log/aits/app.log
+              python3 -m venv /opt/aits/venv
+              /opt/aits/venv/bin/pip install --disable-pip-version-check 'Flask>=3.1,<4' 'gunicorn>=23,<24' 'boto3>=1.35,<2'
+              cat > /opt/aits/app.py <<'APP_PY'
+              import os, uuid, logging
+              from datetime import datetime, timezone
+              from io import BytesIO
+              import boto3
+              from boto3.dynamodb.conditions import Key
+              from botocore.exceptions import ClientError
+              from flask import Flask, request, redirect, url_for, render_template_string, send_file, abort
+              from werkzeug.utils import secure_filename
+
+              app = Flask(__name__)
+              app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
+              logging.basicConfig(level=logging.INFO)
+              region = os.environ['AWS_REGION']
+              table = boto3.resource('dynamodb', region_name=region).Table(os.environ['TABLE_NAME'])
+              s3 = boto3.client('s3', region_name=region)
+              bucket = os.environ['ATTACHMENT_BUCKET']
+              node = os.environ.get('INSTANCE_LABEL', 'unknown')
+              statuses = ('Open', 'In progress', 'Resolved')
+              priorities = ('Low', 'Medium', 'High', 'Critical')
+              page = '''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AITS | CloudOps Enterprise</title><style>
+              body{margin:0;background:#f1f5f9;color:#17283b;font:15px system-ui,sans-serif}header{background:#232f3e;color:white;padding:24px 5%;border-bottom:4px solid #ff9900}header strong{color:#ffb54c}header h1{margin:6px 0}main{max-width:1100px;margin:24px auto;padding:0 16px}.panel{background:white;border-radius:8px;padding:20px;margin-bottom:18px}h2{font-size:18px}label{display:block;font-weight:600;margin:10px 0 4px}input,select,textarea,button{font:inherit;padding:8px;border:1px solid #bbc7d4;border-radius:5px;max-width:100%;box-sizing:border-box}input[type=text],textarea{width:100%}button{background:#ff9900;font-weight:700;cursor:pointer;border:0}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #e4e9ee;overflow-wrap:anywhere}.scroll{overflow:auto}.muted{color:#53677b;font-size:13px}.critical{color:#b42318}form.inline{display:flex;gap:6px;align-items:center}
+              </style></head><body><header><strong>AWESOME IT SUPPORT / AITS</strong><h1>CloudOps Enterprise</h1><div>IT service requests & incident management</div></header><main><p class="muted">Training environment • Synthetic data only • Serving instance: {{node}} • Region: {{region}}</p>
+              <section class="panel"><h2>Create a service request</h2><form method="post" action="{{url_for('create_ticket')}}" enctype="multipart/form-data"><label for="title">Issue title</label><input id="title" name="title" type="text" maxlength="120" required><label for="description">Description (optional)</label><textarea id="description" name="description" maxlength="1000" rows="3"></textarea><div class="grid"><div><label for="priority">Priority</label><select id="priority" name="priority">{% for p in priorities %}<option {% if p=='Medium' %}selected{% endif %}>{{p}}</option>{% endfor %}</select></div><div><label for="attachment">Attachment (optional; max request 5 MiB)</label><input id="attachment" name="attachment" type="file"></div></div><p><button type="submit">Create ticket</button></p></form></section>
+              <section class="panel"><h2>Service requests</h2><form class="inline" method="get"><label for="status">Status:</label><select id="status" name="status">{% for s in statuses %}<option {% if s==status %}selected{% endif %}>{{s}}</option>{% endfor %}</select><button>Filter</button></form><p class="muted">Most recent 50 matching records. DynamoDB index updates are eventually consistent.</p><div class="scroll"><table><thead><tr><th>Ticket / time</th><th>Issue</th><th>Priority</th><th>Status / update</th><th>File</th></tr></thead><tbody>{% for t in tickets %}<tr><td>{{t.TicketID}}<br><span class="muted">{{t.CreatedAt}}</span></td><td>{{t.Title}}<br><span class="muted">{{t.Description}}</span></td><td class="priority {% if t.Priority=='Critical' %}critical{% endif %}">{{t.Priority}}</td><td><form class="inline" method="post" action="{{url_for('update_ticket',ticket_id=t.TicketID)}}"><select name="status" aria-label="New status">{% for s in statuses %}<option {% if s==t.TicketStatus %}selected{% endif %}>{{s}}</option>{% endfor %}</select><button>Save</button></form></td><td>{% if t.AttachmentKey %}<a href="{{url_for('download_attachment',ticket_id=t.TicketID)}}">Download</a>{% else %}—{% endif %}</td></tr>{% else %}<tr><td colspan="5">No tickets in this status.</td></tr>{% endfor %}</tbody></table></div></section><footer class="muted">AITS capstone • EC2 + ALB + Auto Scaling + DynamoDB + S3</footer></main></body></html>'''
+
+              @app.after_request
+              def headers(response):
+                  response.headers['X-Content-Type-Options'] = 'nosniff'
+                  response.headers['X-Frame-Options'] = 'DENY'
+                  response.headers['Cache-Control'] = 'no-store'
+                  response.headers['Referrer-Policy'] = 'no-referrer'
+                  return response
+
+              @app.get('/health')
+              def health():
+                  return {'status': 'ok', 'instance': node, 'region': region}
+
+              @app.get('/')
+              def index():
+                  status = request.args.get('status', 'Open')
+                  if status not in statuses:
+                      abort(400)
+                  result = table.query(IndexName='StatusCreatedIndex', KeyConditionExpression=Key('TicketStatus').eq(status), ScanIndexForward=False, Limit=50)
+                  return render_template_string(page, tickets=result.get('Items', []), node=node, region=region, statuses=statuses, priorities=priorities, status=status)
+
+              @app.post('/tickets')
+              def create_ticket():
+                  title = request.form.get('title', '').strip()
+                  description = request.form.get('description', '').strip()
+                  priority = request.form.get('priority', '')
+                  if not title or len(title)>120 or len(description)>1000 or priority not in priorities:
+                      abort(400)
+                  ticket_id = 'AITS-' + uuid.uuid4().hex[:12].upper()
+                  now = datetime.now(timezone.utc).isoformat(timespec='seconds')
+                  item = {'TicketID':ticket_id,'Title':title,'Description':description,'Priority':priority,'TicketStatus':'Open','CreatedAt':now,'UpdatedAt':now}
+                  upload = request.files.get('attachment')
+                  if upload and upload.filename:
+                      name = secure_filename(upload.filename)[:150] or 'attachment.bin'
+                      key = 'attachments/' + ticket_id + '/' + name
+                      s3.put_object(Bucket=bucket, Key=key, Body=upload.read(), ContentType='application/octet-stream')
+                      item.update(AttachmentKey=key, AttachmentName=name)
+                  try:
+                      table.put_item(Item=item, ConditionExpression='attribute_not_exists(TicketID)')
+                  except Exception:
+                      if item.get('AttachmentKey'):
+                          try: s3.delete_object(Bucket=bucket, Key=item['AttachmentKey'])
+                          except ClientError: app.logger.exception('Attachment cleanup failed')
+                      raise
+                  app.logger.info('Created ticket %s, priority %s', ticket_id, priority)
+                  return redirect(url_for('index'), code=303)
+
+              @app.post('/tickets/<ticket_id>/status')
+              def update_ticket(ticket_id):
+                  status = request.form.get('status', '')
+                  if status not in statuses:
+                      abort(400)
+                  try:
+                      table.update_item(Key={'TicketID':ticket_id}, UpdateExpression='SET TicketStatus=:s, UpdatedAt=:t', ConditionExpression='attribute_exists(TicketID)', ExpressionAttributeValues={':s':status, ':t':datetime.now(timezone.utc).isoformat(timespec='seconds')})
+                  except ClientError as exc:
+                      if exc.response['Error']['Code']=='ConditionalCheckFailedException': abort(404)
+                      raise
+                  app.logger.info('Updated ticket %s to %s',ticket_id,status)
+                  return redirect(url_for('index', status=status), code=303)
+
+              @app.get('/tickets/<ticket_id>/attachment')
+              def download_attachment(ticket_id):
+                  item = table.get_item(Key={'TicketID':ticket_id}, ConsistentRead=True).get('Item', {})
+                  if not item.get('AttachmentKey'): abort(404)
+                  obj = s3.get_object(Bucket=bucket, Key=item['AttachmentKey'])
+                  return send_file(BytesIO(obj['Body'].read()), as_attachment=True, download_name=item['AttachmentName'], mimetype='application/octet-stream', max_age=0)
+              APP_PY
+              TOKEN=$(curl -fsS --retry 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)
+              INSTANCE_ID=$(curl -fsS --retry 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+              cat > /etc/aits.env <<ENV_FILE
+              AWS_REGION=${AWS::Region}
+              TABLE_NAME=${TicketsTable}
+              ATTACHMENT_BUCKET=${AttachmentsBucket}
+              INSTANCE_LABEL=$INSTANCE_ID
+              ENV_FILE
+              chmod 0640 /etc/aits.env
+              chown root:aits /etc/aits.env
+              chown -R root:root /opt/aits
+              cat > /etc/systemd/system/aits.service <<'UNIT'
+              [Unit]
+              Description=AITS CloudOps Enterprise demo
+              After=network-online.target
+              Wants=network-online.target
+              [Service]
+              User=aits
+              Group=aits
+              WorkingDirectory=/opt/aits
+              EnvironmentFile=/etc/aits.env
+              ExecStart=/opt/aits/venv/bin/gunicorn --workers 2 --bind 0.0.0.0:8000 --access-logfile - --error-logfile - app:app
+              Restart=on-failure
+              RestartSec=3
+              NoNewPrivileges=true
+              PrivateTmp=true
+              StandardOutput=append:/var/log/aits/app.log
+              StandardError=append:/var/log/aits/app.log
+              [Install]
+              WantedBy=multi-user.target
+              UNIT
+              cat > /opt/aws/amazon-cloudwatch-agent/etc/aits.json <<'CW_JSON'
+              {"logs":{"logs_collected":{"files":{"collect_list":[{"file_path":"/var/log/aits/app.log","log_group_name":"${AppLogGroup}","log_stream_name":"{instance_id}/application"},{"file_path":"/var/log/aits-bootstrap.log","log_group_name":"${AppLogGroup}","log_stream_name":"{instance_id}/bootstrap"}]}}}}
+              CW_JSON
+              /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s -c file:/opt/aws/amazon-cloudwatch-agent/etc/aits.json
+              systemctl daemon-reload
+              systemctl enable --now aits
+              # Test both HTTP and the DynamoDB query (root page), not just the local process.
+              for attempt in $(seq 1 60); do
+                if curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS http://127.0.0.1:8000/ >/dev/null; then
+                  echo 'AITS bootstrap and DynamoDB query verified locally.'
+                  exit 0
+                fi
+                sleep 5
+              done
+              exit 1
+      TagSpecifications:
+      - ResourceType: launch-template
+        Tags:
+        - Key: Project
+          Value: AITS
+        - Key: Team
+          Value: AwesomeITSupport
+  AppAutoScalingGroup:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn:
+    - PrivateDefaultRouteA
+    - PrivateDefaultRouteB
+    - PrivateAssociationA
+    - PrivateAssociationB
+    - DynamoEndpoint
+    - S3Endpoint
+    - HttpListener
+    CreationPolicy:
+      AutoScalingCreationPolicy:
+        MinSuccessfulInstancesPercent: 100
+      ResourceSignal:
+        Count: 2
+        Timeout: PT25M
+    UpdatePolicy:
+      AutoScalingRollingUpdate:
+        MinInstancesInService: 1
+        MaxBatchSize: 1
+        PauseTime: PT25M
+        WaitOnResourceSignals: true
+    Properties:
+      VPCZoneIdentifier:
+      - Ref: PrivateSubnetA
+      - Ref: PrivateSubnetB
+      LaunchTemplate:
+        LaunchTemplateId:
+          Ref: AppLaunchTemplate
+        Version:
+          Fn::GetAtt:
+          - AppLaunchTemplate
+          - LatestVersionNumber
+      MinSize: '2'
+      DesiredCapacity: '2'
+      MaxSize: '6'
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 900
+      DefaultInstanceWarmup: 180
+      TargetGroupARNs:
+      - Ref: TargetGroup
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-app
+        PropagateAtLaunch: true
+      - Key: Project
+        Value: AITS
+        PropagateAtLaunch: true
+      - Key: Team
+        Value: AwesomeITSupport
+        PropagateAtLaunch: true
+  CpuScalingPolicy:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName:
+        Ref: AppAutoScalingGroup
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification:
+          PredefinedMetricType: ASGAverageCPUUtilization
+        TargetValue: 50.0
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: AITS operations alerts
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  EmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasEmail
+    Properties:
+      Protocol: email
+      Endpoint:
+        Ref: AlertEmail
+      TopicArn:
+        Ref: AlarmTopic
+  UnhealthyTargetAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: AITS ALB has unhealthy targets
+      Namespace: AWS/ApplicationELB
+      MetricName: UnHealthyHostCount
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - LoadBalancer
+          - LoadBalancerFullName
+      - Name: TargetGroup
+        Value:
+          Fn::GetAtt:
+          - TargetGroup
+          - TargetGroupFullName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: AlarmTopic
+      OKActions:
+      - Ref: AlarmTopic
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  Alb5xxAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: AITS application targets returned 5xx errors
+      Namespace: AWS/ApplicationELB
+      MetricName: HTTPCode_Target_5XX_Count
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - LoadBalancer
+          - LoadBalancerFullName
+      - Name: TargetGroup
+        Value:
+          Fn::GetAtt:
+          - TargetGroup
+          - TargetGroupFullName
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 5
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: AlarmTopic
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  DynamoThrottleAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: AITS DynamoDB table write throttling
+      Namespace: AWS/DynamoDB
+      MetricName: WriteThrottleEvents
+      Dimensions:
+      - Name: TableName
+        Value:
+          Ref: TicketsTable
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+      - Ref: AlarmTopic
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  WebAcl:
+    Type: AWS::WAFv2::WebACL
+    Condition: UseWaf
+    Properties:
+      Scope: REGIONAL
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: AITSWebACL
+        SampledRequestsEnabled: false
+      Rules:
+      - Name: AWSCommonRulesCount
+        Priority: 0
+        OverrideAction:
+          Count: {}
+        Statement:
+          ManagedRuleGroupStatement:
+            VendorName: AWS
+            Name: AWSManagedRulesCommonRuleSet
+        VisibilityConfig:
+          CloudWatchMetricsEnabled: true
+          MetricName: AITSCommonRulesCount
+          SampledRequestsEnabled: false
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  WebAclAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Condition: UseWaf
+    Properties:
+      ResourceArn:
+        Ref: LoadBalancer
+      WebACLArn:
+        Fn::GetAtt:
+        - WebAcl
+        - Arn
+  AuditBucket:
+    Type: AWS::S3::Bucket
+    Condition: UseTrail
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+        - ServerSideEncryptionByDefault:
+            SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+        - ObjectOwnership: BucketOwnerEnforced
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+      - Key: Name
+        Value:
+          Fn::Sub: ${AWS::StackName}-audit
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AuditBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Condition: UseTrail
+    Properties:
+      Bucket:
+        Ref: AuditBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: AWSCloudTrailAclCheck
+          Effect: Allow
+          Principal:
+            Service: cloudtrail.amazonaws.com
+          Action: s3:GetBucketAcl
+          Resource:
+            Fn::GetAtt:
+            - AuditBucket
+            - Arn
+          Condition:
+            StringEquals:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-trail
+        - Sid: AWSCloudTrailWrite
+          Effect: Allow
+          Principal:
+            Service: cloudtrail.amazonaws.com
+          Action: s3:PutObject
+          Resource:
+            Fn::Sub: ${AuditBucket.Arn}/AWSLogs/${AWS::AccountId}/*
+          Condition:
+            StringEquals:
+              s3:x-amz-acl: bucket-owner-full-control
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-trail
+        - Sid: DenyInsecureTransport
+          Effect: Deny
+          Principal: '*'
+          Action: s3:*
+          Resource:
+          - Fn::GetAtt:
+            - AuditBucket
+            - Arn
+          - Fn::Sub: ${AuditBucket.Arn}/*
+          Condition:
+            Bool:
+              aws:SecureTransport: 'false'
+  Trail:
+    Type: AWS::CloudTrail::Trail
+    Condition: UseTrail
+    DependsOn: AuditBucketPolicy
+    Properties:
+      TrailName:
+        Fn::Sub: ${AWS::StackName}-trail
+      S3BucketName:
+        Ref: AuditBucket
+      IsLogging: true
+      IsMultiRegionTrail: true
+      IncludeGlobalServiceEvents: true
+      EnableLogFileValidation: true
+      EventSelectors:
+      - IncludeManagementEvents: true
+        ReadWriteType: All
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+      KMSKeyId:
+        Fn::GetAtt:
+        - AuditKey
+        - Arn
+  AlbIngressFromCloudFront:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId:
+        Ref: AlbSecurityGroup
+      IpProtocol: tcp
+      FromPort: 80
+      ToPort: 80
+      SourcePrefixListId:
+        Fn::If:
+        - HasCloudFrontOriginSecurityGroup
+        - Ref: AWS::NoValue
+        - pl-3b927c52
+      SourceSecurityGroupId:
+        Fn::If:
+        - HasCloudFrontOriginSecurityGroup
+        - Ref: CloudFrontOriginSecurityGroupId
+        - Ref: AWS::NoValue
+      Description: CloudFront origin access only
+  CloudFrontVpcOrigin:
+    Type: AWS::CloudFront::VpcOrigin
+    DependsOn:
+    - GatewayAttachment
+    - PrivateAssociationA
+    - PrivateAssociationB
+    - HttpListener
+    - AlbIngressFromCloudFront
+    Properties:
+      VpcOriginEndpointConfig:
+        Name:
+          Fn::Sub: ${AWS::StackName}-alb
+        Arn:
+          Ref: LoadBalancer
+        HTTPPort: 80
+        HTTPSPort: 443
+        OriginProtocolPolicy: http-only
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  ViewerIpSet:
+    Type: AWS::WAFv2::IPSet
+    Properties:
+      Scope: CLOUDFRONT
+      IPAddressVersion: IPV4
+      Addresses:
+      - Ref: TeamCidr1
+      - Fn::If:
+        - HasTeam2
+        - Ref: TeamCidr2
+        - Ref: AWS::NoValue
+      - Fn::If:
+        - HasTeam3
+        - Ref: TeamCidr3
+        - Ref: AWS::NoValue
+      - Fn::If:
+        - HasTeam4
+        - Ref: TeamCidr4
+        - Ref: AWS::NoValue
+      - Fn::If:
+        - HasTeam5
+        - Ref: TeamCidr5
+        - Ref: AWS::NoValue
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  EdgeWebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Scope: CLOUDFRONT
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: AITSEdgeWebACL
+        SampledRequestsEnabled: true
+      Rules:
+      - Name: BlockUnapprovedViewers
+        Priority: 0
+        Action:
+          Block: {}
+        Statement:
+          NotStatement:
+            Statement:
+              IPSetReferenceStatement:
+                Arn:
+                  Fn::GetAtt:
+                  - ViewerIpSet
+                  - Arn
+        VisibilityConfig:
+          CloudWatchMetricsEnabled: true
+          MetricName: AITSBlockUnapproved
+          SampledRequestsEnabled: true
+      - Name: ViewerRateLimit
+        Priority: 1
+        Action:
+          Block: {}
+        Statement:
+          RateBasedStatement:
+            Limit:
+              Ref: ViewerRateLimit
+            AggregateKeyType: IP
+            EvaluationWindowSec: 300
+        VisibilityConfig:
+          CloudWatchMetricsEnabled: true
+          MetricName: AITSViewerRate
+          SampledRequestsEnabled: true
+      - Name: AWSCommonRules
+        Priority: 2
+        OverrideAction:
+          Fn::If:
+          - BlockManagedRules
+          - None: {}
+          - Count: {}
+        Statement:
+          ManagedRuleGroupStatement:
+            VendorName: AWS
+            Name: AWSManagedRulesCommonRuleSet
+            RuleActionOverrides:
+            - Name: SizeRestrictions_BODY
+              ActionToUse:
+                Count: {}
+        VisibilityConfig:
+          CloudWatchMetricsEnabled: true
+          MetricName: AITSCommonEdge
+          SampledRequestsEnabled: true
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment:
+          Fn::Sub: ${AWS::StackName} AITS CloudOps Enterprise
+        IPV6Enabled: false
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        WebACLId:
+          Fn::GetAtt:
+          - EdgeWebAcl
+          - Arn
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Origins:
+        - Id: AITSALB
+          DomainName:
+            Fn::GetAtt:
+            - LoadBalancer
+            - DNSName
+          VpcOriginConfig:
+            VpcOriginId:
+              Fn::GetAtt:
+              - CloudFrontVpcOrigin
+              - Id
+            OriginReadTimeout: 60
+        DefaultCacheBehavior:
+          TargetOriginId: AITSALB
+          ViewerProtocolPolicy: https-only
+          AllowedMethods:
+          - GET
+          - HEAD
+          - OPTIONS
+          - PUT
+          - PATCH
+          - POST
+          - DELETE
+          CachedMethods:
+          - GET
+          - HEAD
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          Compress: true
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  AuditKey:
+    Type: AWS::KMS::Key
+    Condition: UseTrail
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: AITS CloudTrail log encryption key
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: EnableAccountIAMPolicies
+          Effect: Allow
+          Principal:
+            AWS:
+              Fn::Sub: arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+          Action: kms:*
+          Resource: '*'
+        - Sid: AllowCloudTrailEncrypt
+          Effect: Allow
+          Principal:
+            Service: cloudtrail.amazonaws.com
+          Action: kms:GenerateDataKey*
+          Resource: '*'
+          Condition:
+            StringEquals:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-trail
+            StringLike:
+              kms:EncryptionContext:aws:cloudtrail:arn:
+                Fn::Sub: arn:${AWS::Partition}:cloudtrail:*:${AWS::AccountId}:trail/*
+        - Sid: AllowCloudTrailDescribe
+          Effect: Allow
+          Principal:
+            Service: cloudtrail.amazonaws.com
+          Action: kms:DescribeKey
+          Resource: '*'
+          Condition:
+            StringEquals:
+              aws:SourceArn:
+                Fn::Sub: arn:${AWS::Partition}:cloudtrail:${AWS::Region}:${AWS::AccountId}:trail/${AWS::StackName}-trail
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  HealthyTargetAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: AITS has fewer than two healthy ALB targets
+      Namespace: AWS/ApplicationELB
+      MetricName: HealthyHostCount
+      Dimensions:
+      - Name: LoadBalancer
+        Value:
+          Fn::GetAtt:
+          - LoadBalancer
+          - LoadBalancerFullName
+      - Name: TargetGroup
+        Value:
+          Fn::GetAtt:
+          - TargetGroup
+          - TargetGroupFullName
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 2
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions:
+      - Ref: AlarmTopic
+      Tags:
+      - Key: Project
+        Value: AITS
+      - Key: Team
+        Value: AwesomeITSupport
+  OperationsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName:
+        Fn::Sub: ${AWS::StackName}-operations
+      DashboardBody:
+        Fn::Sub: |-
+          {
+            "widgets": [
+              {
+                "type": "metric",
+                "x": 0,
+                "y": 0,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "title": "ALB healthy / unhealthy targets",
+                  "region": "${AWS::Region}",
+                  "view": "timeSeries",
+                  "period": 60,
+                  "stat": "Average",
+                  "metrics": [
+                    [
+                      "AWS/ApplicationELB",
+                      "HealthyHostCount",
+                      "LoadBalancer",
+                      "${LoadBalancer.LoadBalancerFullName}",
+                      "TargetGroup",
+                      "${TargetGroup.TargetGroupFullName}"
+                    ],
+                    [
+                      "AWS/ApplicationELB",
+                      "UnHealthyHostCount",
+                      "LoadBalancer",
+                      "${LoadBalancer.LoadBalancerFullName}",
+                      "TargetGroup",
+                      "${TargetGroup.TargetGroupFullName}"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "metric",
+                "x": 12,
+                "y": 0,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "title": "EC2 Auto Scaling CPU",
+                  "region": "${AWS::Region}",
+                  "view": "timeSeries",
+                  "period": 60,
+                  "stat": "Average",
+                  "metrics": [
+                    [
+                      "AWS/EC2",
+                      "CPUUtilization",
+                      "AutoScalingGroupName",
+                      "${AppAutoScalingGroup}"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "metric",
+                "x": 0,
+                "y": 6,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "title": "ALB requests and target errors",
+                  "region": "${AWS::Region}",
+                  "view": "timeSeries",
+                  "period": 60,
+                  "stat": "Sum",
+                  "metrics": [
+                    [
+                      "AWS/ApplicationELB",
+                      "RequestCount",
+                      "LoadBalancer",
+                      "${LoadBalancer.LoadBalancerFullName}"
+                    ],
+                    [
+                      "AWS/ApplicationELB",
+                      "HTTPCode_Target_5XX_Count",
+                      "LoadBalancer",
+                      "${LoadBalancer.LoadBalancerFullName}"
+                    ]
+                  ]
+                }
+              },
+              {
+                "type": "metric",
+                "x": 12,
+                "y": 6,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "title": "DynamoDB consumed capacity",
+                  "region": "${AWS::Region}",
+                  "view": "timeSeries",
+                  "period": 60,
+                  "stat": "Sum",
+                  "metrics": [
+                    [
+                      "AWS/DynamoDB",
+                      "ConsumedReadCapacityUnits",
+                      "TableName",
+                      "${TicketsTable}"
+                    ],
+                    [
+                      "AWS/DynamoDB",
+                      "ConsumedWriteCapacityUnits",
+                      "TableName",
+                      "${TicketsTable}"
+                    ]
+                  ]
+                }
+              }
+            ]
+          }
+Outputs:
+  ApplicationUrl:
+    Description: HTTPS application URL; use approved viewer IPv4 CIDR. Synthetic data only.
+    Value:
+      Fn::Sub: https://${CloudFrontDistribution.DomainName}
+  AlbDnsName:
+    Description: Internal ALB DNS name; private IPs with CloudFront-restricted ingress.
+    Value:
+      Fn::GetAtt:
+      - LoadBalancer
+      - DNSName
+  VpcId:
+    Description: AITS VPC ID.
+    Value:
+      Ref: Vpc
+  AutoScalingGroup:
+    Description: EC2 Auto Scaling group.
+    Value:
+      Ref: AppAutoScalingGroup
+  TargetGroupArn:
+    Description: ALB target group ARN.
+    Value:
+      Ref: TargetGroup
+  TicketTableName:
+    Description: Retained DynamoDB table with PITR.
+    Value:
+      Ref: TicketsTable
+  AttachmentBucketName:
+    Description: Retained private S3 bucket; versioned and SSE-KMS encrypted.
+    Value:
+      Ref: AttachmentsBucket
+  DataKeyArn:
+    Description: Retained KMS key; do not delete until retained data is no longer needed.
+    Value:
+      Fn::GetAtt:
+      - DataKey
+      - Arn
+  ApplicationLogGroup:
+    Description: CloudWatch app and bootstrap log group.
+    Value:
+      Ref: AppLogGroup
+  VpcFlowLogGroup:
+    Description: CloudWatch VPC flow log group.
+    Value:
+      Ref: FlowLogGroup
+  AlertTopicArn:
+    Description: SNS monitoring topic.
+    Value:
+      Ref: AlarmTopic
+  AuditBucketName:
+    Condition: UseTrail
+    Description: Retained optional CloudTrail S3 bucket.
+    Value:
+      Ref: AuditBucket
+  CloudFrontVpcOriginId:
+    Description: CloudFront VPC origin ID for deployment verification.
+    Value:
+      Fn::GetAtt:
+      - CloudFrontVpcOrigin
+      - Id
+  AlbSecurityGroupId:
+    Description: Internal ALB security group for post-deployment ingress verification.
+    Value:
+      Ref: AlbSecurityGroup
+  CloudFrontDistributionId:
+    Description: CloudFront distribution ID.
+    Value:
+      Ref: CloudFrontDistribution
+  CloudFrontDomainName:
+    Description: AWS-assigned viewer hostname.
+    Value:
+      Fn::GetAtt:
+      - CloudFrontDistribution
+      - DomainName
+  OperationsDashboardName:
+    Description: CloudWatch operations dashboard.
+    Value:
+      Ref: OperationsDashboard
+  AuditKeyArn:
+    Condition: UseTrail
+    Description: Retained CloudTrail KMS key; keep until audit data is no longer needed.
+    Value:
+      Fn::GetAtt:
+      - AuditKey
+      - Arn

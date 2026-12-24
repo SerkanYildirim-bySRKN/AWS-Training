@@ -1,0 +1,30 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Infrastructure as Code | deployment flow\nOne declarative template • resource orchestration • repeatability"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+params [label="Parameters + tags\nAZs • instance type • viewer CIDRs", color="#A7B9CE"];
+yaml [label="CloudFormation YAML\n59 resource definitions", color="#E28CC8"];
+change [label="Standard change set\nReview + validate", color="#E28CC8"];
+stack [label="AwesomeITS stack\nExecute dependencies", color="#E28CC8"];
+net [label="VPC • routes • endpoints", color="#72C4B2"];
+compute [label="ALB • launch template • ASG", color="#FFB454"];
+data [label="DynamoDB • S3 • KMS", color="#79B8F3"];
+sec [label="CloudFront • WAF • IAM", color="#E36B7E"];
+obs [label="Logs • trail • alarms • SNS", color="#E28CC8"];
+signal [label="EC2 User Data + cfn-signal\nLocal health and root page", color="#FFB454"];
+done [label="CREATE_COMPLETE\n59 resources • 18 outputs", color="#A7B9CE"];
+params -> yaml [label="", style=solid];
+yaml -> change [label="", style=solid];
+change -> stack [label="execute", style=solid];
+stack -> net [label="", style=solid];
+stack -> compute [label="", style=solid];
+stack -> data [label="", style=solid];
+stack -> sec [label="", style=solid];
+stack -> obs [label="", style=solid];
+compute -> signal [label="bootstrap", style=solid];
+signal -> done [label="creation signal", style=solid];
+net -> done [label="", style=dashed, color="#6C91AA", constraint=false];
+data -> done [label="", style=dashed, color="#6C91AA", constraint=false];
+sec -> done [label="", style=dashed, color="#6C91AA", constraint=false];
+obs -> done [label="", style=dashed, color="#6C91AA", constraint=false];
+}

@@ -1,0 +1,45 @@
+flowchart TB
+  params["Parameters + tags<br/>AZs • instance type • viewer CIDRs"]
+  yaml["CloudFormation YAML<br/>59 resource definitions"]
+  change["Standard change set<br/>Review + validate"]
+  stack["AwesomeITS stack<br/>Execute dependencies"]
+  net["VPC • routes • endpoints"]
+  compute["ALB • launch template • ASG"]
+  data["DynamoDB • S3 • KMS"]
+  sec["CloudFront • WAF • IAM"]
+  obs["Logs • trail • alarms • SNS"]
+  signal["EC2 User Data + cfn-signal<br/>Local health and root page"]
+  done["CREATE_COMPLETE<br/>59 resources • 18 outputs"]
+  params --> yaml
+  yaml --> change
+  change -->|"execute"| stack
+  stack --> net
+  stack --> compute
+  stack --> data
+  stack --> sec
+  stack --> obs
+  compute -->|"bootstrap"| signal
+  signal -->|"creation signal"| done
+  net -.-> done
+  data -.-> done
+  sec -.-> done
+  obs -.-> done
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class params neutral;
+  class yaml ops;
+  class change ops;
+  class stack ops;
+  class net net;
+  class compute compute;
+  class data data;
+  class sec sec;
+  class obs ops;
+  class signal compute;
+  class done neutral;

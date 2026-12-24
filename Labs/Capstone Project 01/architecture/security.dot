@@ -1,0 +1,31 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Security | layered request controls\nIPv4 access policy • private origin • identity-based administration"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+u [label="Viewer IPv4 / HTTPS", color="#A7B9CE"];
+ip [label="Global WAF rule 1\nNOT approved IP set", color="#E36B7E"];
+rate [label="Rule 2\n2,000 / IP / 5 min", color="#E36B7E"];
+crs [label="Rule 3\nAWS Common Rules Count", color="#E36B7E"];
+deny [label="BLOCK", color="#E36B7E"];
+cf [label="Default Allow → CloudFront", color="#A879D6"];
+origin [label="Private VPC origin\nHTTP 80 • managed prefix list", color="#72C4B2"];
+reg [label="Regional WAF\nCount • default Allow", color="#E36B7E"];
+alb [label="Internal ALB", color="#A879D6"];
+ec2 [label="EC2 SG\n8000 from ALB SG only", color="#FFB454"];
+ssm [label="Session Manager\nNo inbound SSH", color="#E28CC8"];
+role [label="EC2 instance profile\nScoped API access", color="#E36B7E"];
+data [label="DynamoDB / S3 / KMS", color="#79B8F3"];
+u -> ip [label="", style=solid];
+ip -> deny [label="unapproved", style=solid];
+ip -> rate [label="approved", style=solid];
+rate -> deny [label="over limit", style=solid];
+rate -> crs [label="within limit", style=solid];
+crs -> cf [label="non-terminating result", style=solid];
+cf -> origin [label="", style=solid];
+origin -> alb [label="", style=solid];
+reg -> alb [label="associated", style=dashed, color="#6C91AA", constraint=false];
+alb -> ec2 [label="HTTP 8000", style=solid];
+ssm -> ec2 [label="admin", style=dashed, color="#6C91AA", constraint=false];
+role -> ec2 [label="credentials", style=dashed, color="#6C91AA", constraint=false];
+ec2 -> data [label="authorized APIs", style=solid];
+}

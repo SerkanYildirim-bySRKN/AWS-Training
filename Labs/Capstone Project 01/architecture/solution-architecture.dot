@@ -1,0 +1,55 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="CloudOps Enterprise | AWS solution architecture\nMulti-AZ private compute • controlled HTTPS entry • persistent data"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+user [label="Approved IPv4 viewers", color="#A7B9CE"];
+cf [label="CloudFront\nHTTPS only • caching disabled", color="#A879D6"];
+waf [label="Global WAF\nIP allowlist + rate limit • CRS Count", color="#E36B7E"];
+origin [label="CloudFront VPC origin\nPrivate HTTP :80", color="#A879D6"];
+igw [label="Internet gateway", color="#72C4B2"];
+natA [label="NAT gateway A\nPublic 10.0.1.0/24", color="#72C4B2"];
+natB [label="NAT gateway B\nPublic 10.0.2.0/24", color="#72C4B2"];
+alb [label="Internal ALB\nPrivate subnets A + B", color="#A879D6"];
+rwaf [label="Regional WAF\nCRS Count", color="#E36B7E"];
+a [label="EC2 A • t3.small\nPrivate 10.0.3.0/24", color="#FFB454"];
+b [label="EC2 B • t3.small\nPrivate 10.0.4.0/24", color="#FFB454"];
+asg [label="Auto Scaling + launch template\nMin 2 / desired 2 / max 6", color="#FFB454"];
+ep [label="S3 + DynamoDB\nGateway endpoints", color="#72C4B2"];
+db [label="DynamoDB\nTickets + GSI + PITR", color="#79B8F3"];
+s3 [label="S3 attachments\nVersioned • private", color="#8CCB7B"];
+key [label="Data KMS key", color="#E36B7E"];
+cw [label="CloudWatch\nMetrics • logs • alarms", color="#E28CC8"];
+sns [label="SNS\nEmail subscription", color="#E28CC8"];
+trail [label="CloudTrail\nMulti-region management events", color="#E28CC8"];
+audit [label="S3 audit bucket\nVersioned", color="#8CCB7B"];
+akey [label="Audit KMS key", color="#E36B7E"];
+ssm [label="Systems Manager\nSession Manager", color="#E28CC8"];
+subgraph cluster_vpc { label="VPC 10.0.0.0/16 • us-east-1"; color="#4B687E"; fontcolor="#C2D5E2"; fontsize=12; style="rounded,dashed"; margin=15; igw; natA; natB; alb; a; b; ep; }
+subgraph cluster_region { label="Regional data and operational services"; color="#4B687E"; fontcolor="#C2D5E2"; fontsize=12; style="rounded,dashed"; margin=15; db; s3; key; cw; sns; trail; audit; akey; ssm; rwaf; asg; }
+user -> cf [label="HTTPS 443", style=solid];
+waf -> cf [label="associated", style=dashed, color="#6C91AA", constraint=false];
+cf -> origin [label="forward", style=solid];
+origin -> alb [label="HTTP 80", style=solid];
+rwaf -> alb [label="associated", style=dashed, color="#6C91AA", constraint=false];
+alb -> a [label="HTTP 8000", style=solid];
+alb -> b [label="HTTP 8000", style=solid];
+asg -> a [label="manage", style=dashed, color="#6C91AA", constraint=false];
+asg -> b [label="manage", style=dashed, color="#6C91AA", constraint=false];
+a -> ep [label="AWS API", style=solid];
+b -> ep [label="AWS API", style=solid];
+ep -> db [label="", style=solid];
+ep -> s3 [label="", style=solid];
+a -> natA [label="egress", style=dashed, color="#6C91AA", constraint=false];
+b -> natB [label="egress", style=dashed, color="#6C91AA", constraint=false];
+natA -> igw [label="", style=dashed, color="#6C91AA", constraint=false];
+natB -> igw [label="", style=dashed, color="#6C91AA", constraint=false];
+key -> db [label="encrypt", style=dashed, color="#6C91AA", constraint=false];
+key -> s3 [label="encrypt", style=dashed, color="#6C91AA", constraint=false];
+asg -> cw [label="metrics", style=dashed, color="#6C91AA", constraint=false];
+alb -> cw [label="metrics", style=dashed, color="#6C91AA", constraint=false];
+cw -> sns [label="app alarms", style=dashed, color="#6C91AA", constraint=false];
+trail -> audit [label="log delivery", style=solid];
+akey -> audit [label="trail SSE-KMS", style=dashed, color="#6C91AA", constraint=false];
+ssm -> a [label="manage", style=dashed, color="#6C91AA", constraint=false];
+ssm -> b [label="manage", style=dashed, color="#6C91AA", constraint=false];
+}

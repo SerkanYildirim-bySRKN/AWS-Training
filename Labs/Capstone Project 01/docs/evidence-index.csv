@@ -1,0 +1,81 @@
+capture,path,description,placement
+003,images/003-step-03-managed-prefix-lists.webp,"Regional managed prefix list inventory, including CloudFront origin-facing IPv4.",Supporting evidence
+004,images/004-step-03-availability-zones.webp,CloudShell Availability Zone name and physical ID mapping.,Supporting evidence
+007,images/007-step-05-stack-parameters.png,Stack name and visible deployment parameters; origin security group parameter blank.,Supporting evidence
+008,images/008-step-05-stack-tags.webp,Stack tags and no dedicated CloudFormation service role selected.,Supporting evidence
+012,images/012-step-05-change-set-ready.webp,Standard change set ready for execution with 59 resource additions.,README
+014,images/014-step-05-aws-managed-validation.webp,Supported AWS-managed deployment validations passed.,Supporting evidence
+017,images/017-step-05-resources-complete-01.webp,Stack CREATE_COMPLETE and resource inventory (part 1).,README
+018,images/018-step-05-resources-complete-02.webp,"Resource inventory including CloudFront VPC Origin, KMS, WAF and alarms.",Supporting evidence
+019,images/019-step-05-resources-complete-03.webp,"Resource inventory including ALB, NAT gateways, dashboard and routing.",Supporting evidence
+020,images/020-step-05-resources-complete-04.webp,"Resource inventory including subnets, endpoints, DynamoDB, trail and WAF.",Supporting evidence
+021,images/021-step-05-resources-complete-05.webp,"Final resource inventory rows, including VPC Flow Logs and regional WAF association.",Supporting evidence
+022,images/022-step-06-vpc-details-resource-map.png,"VPC details, DNS enabled and four-subnet resource map.",Supporting evidence
+023,images/023-step-06-expanded-resource-map.webp,"CIDRs, subnet associations, route counts, NAT and gateway endpoint connections.",README
+025,images/025-step-06-alb-inbound-rule.webp,ALB HTTP port 80 restricted to CloudFront managed prefix list.,Supporting evidence
+026,images/026-step-06-app-inbound-rule.webp,EC2 TCP port 8000 restricted to ALB security group; no SSH rule.,Supporting evidence
+027,images/027-step-07-ec2-instances.webp,"Two running t3.small instances in separate AZs, 3/3 status checks, no public IPv4.",Supporting evidence
+028,images/028-step-07-asg-capacity-launch-template.webp,"Auto Scaling at desired capacity 2; minimum 2, maximum 6; launch template v1.",README
+029,images/029-step-07-asg-network-health.webp,"Private subnets, balanced AZ distribution and EC2/ELB health checks with 900-second grace period.",Supporting evidence
+030,images/030-step-07-asg-advanced.webp,"Default cooldown 300 seconds, warmup 180 seconds, service-linked role.",Supporting evidence
+031,images/031-step-07-cpu-target-tracking.webp,"Enabled target tracking at 50% average CPU, warmup 180 seconds and scale-in enabled.",Supporting evidence
+032,images/032-step-07-internal-alb.webp,Active internal IPv4 Application Load Balancer in two private subnets.,Supporting evidence
+033,images/033-step-07-alb-listener.webp,HTTP:80 listener forwarding 100% to target group; stickiness off.,Supporting evidence
+034,images/034-step-07-target-group-health.webp,"HTTP:8000 target group with /health, success code 200 and two healthy targets.",README
+035,images/035-step-08-dynamodb-settings.webp,Active on-demand table with TicketID string partition key and PITR on.,Supporting evidence
+036,images/036-step-08-dynamodb-encryption-throughput.webp,"Warm throughput, deletion protection off, TTL off and customer-managed KMS key.",Supporting evidence
+038,images/038-step-08-dynamodb-gsi.webp,"Active StatusCreatedIndex, TicketStatus partition key, CreatedAt sort key, ALL projection.",README
+040,images/040-step-08-attachments-versioning.webp,Attachment bucket versioning enabled.,Supporting evidence
+041,images/041-step-08-attachments-encryption-tags.webp,"Attachment bucket SSE-KMS, Bucket Key enabled and project tags.",Supporting evidence
+042,images/042-step-08-attachments-block-public-access.webp,Attachment bucket Block all public access on.,Supporting evidence
+043,images/043-step-08-attachments-bucket-policy.webp,DenyInsecureTransport policy for the bucket and objects.,Supporting evidence
+045,images/045-step-08-attachments-acl-redacted.webp,"bucket owner enforced, no public ACL grants.",Supporting evidence
+046,images/046-step-08-attachments-lifecycle.webp,Two enabled lifecycle rules for noncurrent versions and incomplete multipart uploads.,Supporting evidence
+047,images/047-step-08-audit-versioning.webp,Audit bucket versioning enabled.,Supporting evidence
+048,images/048-step-08-audit-encryption-tags.webp,"Audit bucket SSE-S3 default encryption, Bucket Key disabled and project tags.",Supporting evidence
+049,images/049-step-08-audit-block-public-access.webp,Audit bucket Block all public access on.,Supporting evidence
+050,images/050-step-08-audit-policy-cloudtrail.webp,CloudTrail service permissions scoped to source trail and account log path.,Supporting evidence
+051,images/051-step-08-audit-policy-secure-transport.webp,Bucket owner full control condition and denial of insecure transport.,Supporting evidence
+053,images/053-step-08-audit-lifecycle-replication.webp,No lifecycle or replication rules configured.,Supporting evidence
+054,images/054-step-09-live-application.webp,CloudFront-hosted application loaded with serving instance in AZ B.,Supporting evidence
+055,images/055-step-09-cloudformation-outputs.webp,"Stack CREATE_COMPLETE, 18 outputs and application HTTPS endpoint.",Supporting evidence
+056,images/056-step-09-first-ticket.png,First synthetic support ticket shown under Open.,Supporting evidence
+057,images/057-step-09-first-ticket-dynamodb.webp,First ticket persisted in DynamoDB; scan returned one item.,Supporting evidence
+058,images/058-step-09-attachment-form.webp,Second synthetic ticket form with a file selected and serving instance in AZ A.,Supporting evidence
+059,images/059-step-09-second-ticket.webp,Two Open tickets; second ticket has a Download link.,README
+060,images/060-step-09-attachment-metadata-dynamodb.webp,Two persisted tickets; AttachmentKey and AttachmentName present for VPN ticket.,Supporting evidence
+061,images/061-step-09-s3-uploaded-object.webp,443-byte attachment stored under ticket-specific S3 key.,Supporting evidence
+062,images/062-step-09-s3-object-encryption.webp,"Actual uploaded object uses SSE-KMS, Bucket Key enabled, S3 Standard and CRC32.",README
+063,images/063-step-09-attachment-download.webp,Application download opened in text editor; visible synthetic diagnostic contents match.,Supporting evidence
+064,images/064-step-09-ticket-status-filter.png,VPN ticket retrieved under In progress filter; attachment link preserved.,Supporting evidence
+065,images/065-step-09-ticket-status-dynamodb.webp,Updated ticket status persisted; first ticket remained Open.,README
+066,images/066-step-10-session-manager-connection.png,Browser Session Manager shell connected to private EC2 in AZ A.,Supporting evidence
+067,images/067-step-10-ec2-os-verification.png,"ssm-user, private hostname, Amazon Linux 2023 and uptime.",Supporting evidence
+068,images/068-step-10-application-systemd-service.png,aits.service active and enabled; Gunicorn master and two workers on port 8000.,Supporting evidence
+069,images/069-step-10-local-health-endpoint.png,"Local /health returned HTTP 200, JSON status ok and security headers.",README
+070,images/070-step-10-ssm-cloudwatch-agent-verification.png,SSM and CloudWatch agents active; configured CloudWatch agent running.,Supporting evidence
+071,images/071-step-10-second-ec2-instance-verification.png,Second private EC2 instance accessible through Session Manager; application service verified.,Supporting evidence
+073,images/073-step-11-external-https-health-verification.png,HTTPS health endpoint returns HTTP 200 via CloudFront.,Supporting evidence
+074,images/074-step-11-http-access-rejected.png,HTTP request rejected with 403 under HTTPS-only viewer policy.,Supporting evidence
+075,images/075-step-11-cloudfront-viewer-protocol-policy.png,CloudFront HTTPS-only viewer protocol policy.,Supporting evidence
+076b,images/076b-step-12-cloudfront-origin-configuration-full-view.png,CloudFront VPC origin configuration and private HTTP origin settings.,Supporting evidence
+077,images/077-step-12-vpc-origin-resource-details.png,CloudFront VPC origin deployed and linked to internal ALB.,README
+078,images/078-step-12-cloudfront-waf-association.png,Global WAF enabled on CloudFront distribution.,Supporting evidence
+078b,images/078b-step-12-waf-request-metrics.png,"WAF request summary: 28 total, 27 allowed and one blocked; blocking rule not established.",Supporting evidence
+081,images/081-step-12-cloudfront-waf-rule-configuration.png,"Global WAF rule order, actions and capacity.",README
+082,images/082-step-12-waf-viewer-ip-restriction-rule.png,Block rule uses NOT viewer IP set; source IP inspection.,Supporting evidence
+083,images/083-step-12-waf-viewer-rate-limiting-complete.png,"Rate-based blocking threshold: 2,000 requests per IP per five minutes.",Supporting evidence
+084,images/084-step-12-aws-managed-common-rules.png,"Global AWS-managed Core Rule Set, 700 WCU, Count override.",Supporting evidence
+085,images/085-step-12-global-waf-default-action.png,Global Web ACL default Allow and 703 WCU total capacity.,Supporting evidence
+086,images/086-step-12-regional-alb-waf-rules.png,"Regional WAF rule inventory; one Count rule, 700 WCU.",Supporting evidence
+087,images/087-step-12-regional-waf-managed-rule-group.png,Regional AWS-managed Core Rule Set and Count override.,Supporting evidence
+089,images/089-step-13-instance-termination-confirmation.png,One EC2 instance selected for termination; irreversible action confirmation.,Supporting evidence
+090,images/090-step-13-instance-terminated.png,Original AZ A instance terminated while AZ B instance remains running.,README
+091,images/091-step-13-application-available-after-instance-termination.png,New service request persisted and displayed after termination; served by surviving instance.,README
+092,images/092-step-13-automatic-instance-replacement.png,Auto Scaling launched a replacement instance in AZ A; status initializing.,README
+093,images/093-step-14-cloudwatch-target-health-metrics.png,CloudWatch target health metrics show a dip and recovery after controlled termination.,README
+094,images/094-step-14-cloudwatch-alarms.png,Six alarm states and thresholds; scale-in alarm active and four action warnings visible.,README
+095,images/095-step-14-cloudtrail-audit-logging.png,"Multi-region CloudTrail logging, recent delivery, validation and SSE-KMS enabled.",README
+096c,images/096c-step-14-sns-subscription-confirmed.png,SNS email subscription confirmation succeeded.,Supporting evidence
+096d,images/096d-step-14-sns-console-confirmed-subscription.png,SNS console confirms the email subscription.,README
+097,images/097-waf-vpn-access-denied.png,CloudFront returned HTTP 403 during a VPN access attempt; exact blocking rule not independently confirmed.,Supporting evidence

@@ -1,0 +1,31 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Operations | metrics, logs and audit\nMonitoring • alarm actions • confirmed email subscription"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+alb [label="ALB metrics\nHealth • requests • 5XX", color="#A879D6"];
+ec2 [label="EC2 / ASG CPU", color="#FFB454"];
+ddb [label="DynamoDB metrics\nWrite throttles", color="#79B8F3"];
+logs [label="App + bootstrap logs\nCloudWatch agent", color="#E28CC8"];
+flow [label="VPC Flow Logs\nALL traffic", color="#72C4B2"];
+cw [label="CloudWatch\nDashboard • 14-day log groups", color="#E28CC8"];
+alarms [label="Four application alarms", color="#E28CC8"];
+scaling [label="Two target-tracking alarms", color="#E28CC8"];
+sns [label="SNS topic", color="#E28CC8"];
+email [label="Confirmed email subscription\nAlarm delivery not tested", color="#A7B9CE"];
+asg [label="Auto Scaling policy", color="#FFB454"];
+api [label="AWS management API activity", color="#A7B9CE"];
+trail [label="Multi-region CloudTrail", color="#E28CC8"];
+audit [label="S3 audit bucket\nKMS log encryption + validation", color="#8CCB7B"];
+alb -> cw [label="metrics", style=solid];
+ec2 -> cw [label="metrics", style=solid];
+ddb -> cw [label="metrics", style=solid];
+logs -> cw [label="configured", style=dashed, color="#6C91AA", constraint=false];
+flow -> cw [label="configured", style=dashed, color="#6C91AA", constraint=false];
+cw -> alarms [label="", style=solid];
+cw -> scaling [label="", style=solid];
+alarms -> sns [label="configured action", style=dashed, color="#6C91AA", constraint=false];
+sns -> email [label="subscription", style=dashed, color="#6C91AA", constraint=false];
+scaling -> asg [label="scale in / out", style=dashed, color="#6C91AA", constraint=false];
+api -> trail [label="", style=solid];
+trail -> audit [label="verified delivery", style=solid];
+}

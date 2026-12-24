@@ -1,0 +1,34 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Networking | two Availability Zones\nPublic NAT egress • private ALB and EC2 • gateway endpoints"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+cf [label="CloudFront VPC origin", color="#A879D6"];
+internet [label="Internet / AWS public APIs", color="#A7B9CE"];
+igw [label="Internet gateway", color="#72C4B2"];
+pub [label="Shared public route table\n0.0.0.0/0 → IGW", color="#72C4B2"];
+natA [label="NAT A + EIP\n10.0.1.0/24", color="#72C4B2"];
+natB [label="NAT B + EIP\n10.0.2.0/24", color="#72C4B2"];
+alb [label="Internal ALB\nNodes in both private subnets", color="#A879D6"];
+a [label="EC2 A\n10.0.3.0/24", color="#FFB454"];
+b [label="EC2 B\n10.0.4.0/24", color="#FFB454"];
+ra [label="Private route table A\nDefault → NAT A", color="#72C4B2"];
+rb [label="Private route table B\nDefault → NAT B", color="#72C4B2"];
+ep [label="Gateway endpoints\nS3 + DynamoDB prefix routes", color="#72C4B2"];
+services [label="S3 / DynamoDB regional APIs", color="#79B8F3"];
+subgraph cluster_azA { label="us-east-1a"; color="#4B687E"; fontcolor="#C2D5E2"; fontsize=12; style="rounded,dashed"; margin=15; natA; a; ra; }
+subgraph cluster_azB { label="us-east-1b"; color="#4B687E"; fontcolor="#C2D5E2"; fontsize=12; style="rounded,dashed"; margin=15; natB; b; rb; }
+cf -> alb [label="HTTP 80", style=solid];
+alb -> a [label="8000", style=solid];
+alb -> b [label="8000", style=solid];
+a -> ra [label="egress", style=solid];
+b -> rb [label="egress", style=solid];
+ra -> natA [label="default", style=solid];
+rb -> natB [label="default", style=solid];
+natA -> pub [label="", style=solid];
+natB -> pub [label="", style=solid];
+pub -> igw [label="", style=solid];
+igw -> internet [label="", style=solid];
+ra -> ep [label="service routes", style=solid];
+rb -> ep [label="service routes", style=solid];
+ep -> services [label="", style=solid];
+}

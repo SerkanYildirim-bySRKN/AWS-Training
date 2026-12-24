@@ -1,0 +1,42 @@
+flowchart TB
+  browser["Authorized browser"]
+  app["Flask / Gunicorn<br/>HTTP 8000"]
+  create["POST /tickets<br/>Validate fields • generate ID"]
+  upload["Optional attachment<br/>Private S3 object"]
+  db["DynamoDB item<br/>Conditional PutItem"]
+  query["GET /<br/>GSI status + recent 50"]
+  status["POST /tickets/{id}/status<br/>Conditional UpdateItem"]
+  download["GET /tickets/{id}/attachment<br/>GetItem then GetObject"]
+  result["Rendered ticket list / file<br/>303 redirect after writes"]
+  browser --> app
+  app -->|"create"| create
+  create -->|"if attached"| upload
+  upload -->|"metadata"| db
+  create -->|"no file"| db
+  app -->|"list"| query
+  query -. "Query GSI" .-> db
+  app -->|"update"| status
+  status --> db
+  app -->|"download"| download
+  download -. "lookup" .-> db
+  download -. "retrieve" .-> upload
+  db --> result
+  download -->|"file response"| result
+  query --> result
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class browser neutral;
+  class app compute;
+  class create compute;
+  class upload storage;
+  class db data;
+  class query compute;
+  class status compute;
+  class download compute;
+  class result neutral;

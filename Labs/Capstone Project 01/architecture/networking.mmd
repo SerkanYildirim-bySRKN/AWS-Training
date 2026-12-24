@@ -1,0 +1,53 @@
+flowchart TB
+  subgraph azA["us-east-1a"]
+    natA["NAT A + EIP<br/>10.0.1.0/24"]
+    a["EC2 A<br/>10.0.3.0/24"]
+    ra["Private route table A<br/>Default → NAT A"]
+  end
+  subgraph azB["us-east-1b"]
+    natB["NAT B + EIP<br/>10.0.2.0/24"]
+    b["EC2 B<br/>10.0.4.0/24"]
+    rb["Private route table B<br/>Default → NAT B"]
+  end
+  cf["CloudFront VPC origin"]
+  internet["Internet / AWS public APIs"]
+  igw["Internet gateway"]
+  pub["Shared public route table<br/>0.0.0.0/0 → IGW"]
+  alb["Internal ALB<br/>Nodes in both private subnets"]
+  ep["Gateway endpoints<br/>S3 + DynamoDB prefix routes"]
+  services["S3 / DynamoDB regional APIs"]
+  cf -->|"HTTP 80"| alb
+  alb -->|"8000"| a
+  alb -->|"8000"| b
+  a -->|"egress"| ra
+  b -->|"egress"| rb
+  ra -->|"default"| natA
+  rb -->|"default"| natB
+  natA --> pub
+  natB --> pub
+  pub --> igw
+  igw --> internet
+  ra -->|"service routes"| ep
+  rb -->|"service routes"| ep
+  ep --> services
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class cf edge;
+  class internet neutral;
+  class igw net;
+  class pub net;
+  class natA net;
+  class natB net;
+  class alb edge;
+  class a compute;
+  class b compute;
+  class ra net;
+  class rb net;
+  class ep net;
+  class services data;

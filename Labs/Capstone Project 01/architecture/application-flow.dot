@@ -1,0 +1,29 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Application | ticket lifecycle\nFlask + Gunicorn + Boto3 • stateless compute"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+browser [label="Authorized browser", color="#A7B9CE"];
+app [label="Flask / Gunicorn\nHTTP 8000", color="#FFB454"];
+create [label="POST /tickets\nValidate fields • generate ID", color="#FFB454"];
+upload [label="Optional attachment\nPrivate S3 object", color="#8CCB7B"];
+db [label="DynamoDB item\nConditional PutItem", color="#79B8F3"];
+query [label="GET /\nGSI status + recent 50", color="#FFB454"];
+status [label="POST /tickets/{id}/status\nConditional UpdateItem", color="#FFB454"];
+download [label="GET /tickets/{id}/attachment\nGetItem then GetObject", color="#FFB454"];
+result [label="Rendered ticket list / file\n303 redirect after writes", color="#A7B9CE"];
+browser -> app [label="", style=solid];
+app -> create [label="create", style=solid];
+create -> upload [label="if attached", style=solid];
+upload -> db [label="metadata", style=solid];
+create -> db [label="no file", style=solid];
+app -> query [label="list", style=solid];
+query -> db [label="Query GSI", style=dashed, color="#6C91AA", constraint=false];
+app -> status [label="update", style=solid];
+status -> db [label="", style=solid];
+app -> download [label="download", style=solid];
+download -> db [label="lookup", style=dashed, color="#6C91AA", constraint=false];
+download -> upload [label="retrieve", style=dashed, color="#6C91AA", constraint=false];
+db -> result [label="", style=solid];
+download -> result [label="file response", style=solid];
+query -> result [label="", style=solid];
+}

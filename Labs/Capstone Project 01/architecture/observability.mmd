@@ -1,0 +1,49 @@
+flowchart TB
+  alb["ALB metrics<br/>Health • requests • 5XX"]
+  ec2["EC2 / ASG CPU"]
+  ddb["DynamoDB metrics<br/>Write throttles"]
+  logs["App + bootstrap logs<br/>CloudWatch agent"]
+  flow["VPC Flow Logs<br/>ALL traffic"]
+  cw["CloudWatch<br/>Dashboard • 14-day log groups"]
+  alarms["Four application alarms"]
+  scaling["Two target-tracking alarms"]
+  sns["SNS topic"]
+  email["Confirmed email subscription<br/>Alarm delivery not tested"]
+  asg["Auto Scaling policy"]
+  api["AWS management API activity"]
+  trail["Multi-region CloudTrail"]
+  audit["S3 audit bucket<br/>KMS log encryption + validation"]
+  alb -->|"metrics"| cw
+  ec2 -->|"metrics"| cw
+  ddb -->|"metrics"| cw
+  logs -. "configured" .-> cw
+  flow -. "configured" .-> cw
+  cw --> alarms
+  cw --> scaling
+  alarms -. "configured action" .-> sns
+  sns -. "subscription" .-> email
+  scaling -. "scale in / out" .-> asg
+  api --> trail
+  trail -->|"verified delivery"| audit
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class alb edge;
+  class ec2 compute;
+  class ddb data;
+  class logs ops;
+  class flow net;
+  class cw ops;
+  class alarms ops;
+  class scaling ops;
+  class sns ops;
+  class email neutral;
+  class asg compute;
+  class api neutral;
+  class trail ops;
+  class audit storage;

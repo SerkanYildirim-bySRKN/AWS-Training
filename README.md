@@ -20,6 +20,25 @@ The documentation is designed to be useful both as engineering evidence and as a
 ![AWS](https://img.shields.io/badge/Platform-AWS-232F3E?style=flat-square&labelColor=FF9900)
 ![Focus](https://img.shields.io/badge/Focus-Cloud%20Engineering-232F3E?style=flat-square)
 
+## Featured Capstone Projects
+
+**[Capstone Project 01 — Awesome IT Support (AITS)](Labs/Capstone%20Project%2001/README.md)**
+
+I designed, deployed and validated a highly available, Multi-AZ AWS architecture supporting an IT service management application, using AWS CloudFormation to automate infrastructure provisioning.
+
+[View the complete project](Labs/Capstone%20Project%2001/README.md) · [Project highlights](#capstone-projects)
+
+<p align="center">
+  <a href="https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html">
+    <img src="assets/AITS-AWS-Architecture.gif" alt="AITS — AWS architecture walkthrough" width="100%">
+  </a>
+</p>
+
+**[Launch Interactive Architecture Explorer](https://serkanyildirim-github.github.io/AWS-Training/assets/AITS-Architecture-Explorer.html)** · [Explore the complete AITS project](Labs/Capstone%20Project%2001/README.md) · [Video walkthrough](assets/AITS-AWS-Architecture.mp4)
+
+Explore the architecture, service configurations, access controls and connected traffic paths. The interactive explorer presents the deployed design using official AWS icons, four focused views and both dark and light themes.
+
+
 ## AWS Hands-On Labs
 
 These labs covers the core AWS services, infrastructure configuration, security, automation, and architecture. 
@@ -97,7 +116,33 @@ To open hands-on guides for each lab click the lab name within the table.
 
 ## Capstone Projects
 
-Capstone projects will bring several AWS services together in end-to-end architectures, with emphasis on secure design, implementation, testing, and operational decisions.
+Capstone projects bring multiple AWS services together in end-to-end architectures, with emphasis on secure design, infrastructure automation, functional testing, and operational decisions.
+
+### Capstone Project 01 — Awesome IT Support (AITS)
+
+<p align="center">
+  <a href="Labs/Capstone%20Project%2001/README.md">
+    <img src="Labs/Capstone%20Project%2001/assets/project-banner.svg" alt="AITS — CloudOps Enterprise: AWS Solutions Architecture Capstone" width="100%">
+  </a>
+</p>
+
+I designed and implemented **CloudOps Enterprise**, a restricted-access IT service request and incident management application on AWS. Rather than manually provisioning individual resources, I used a declarative AWS CloudFormation template to deploy an integrated infrastructure spanning two Availability Zones in `us-east-1`.
+
+#### Architecture & Technical Achievements
+
+| Architecture area | Implementation and validation |
+| --- | --- |
+| Infrastructure as Code | Provisioned 59 CloudFormation stack resources using a reusable YAML template and automated EC2 bootstrapping. |
+| Networking | Implemented a Multi-AZ VPC with public and private subnets, NAT gateways, route tables, and S3 and DynamoDB gateway endpoints. |
+| Compute & Resilience | Deployed private EC2 application servers behind an internal Application Load Balancer and an Auto Scaling group; demonstrated application continuity and automatic instance replacement during a controlled termination exercise. |
+| Security & Access Control | Implemented CloudFront with a private VPC origin, HTTPS-only viewer access, AWS WAF IP restrictions and rate limiting, IAM roles, and Systems Manager Session Manager. Verified that access from a tested VPN connection was denied. |
+| Data & Encryption | Used DynamoDB for persistent ticket records and private S3 storage for attachments, with AWS KMS encryption and data recovery controls. |
+| Monitoring & Auditing | Verified CloudWatch metrics and alarms, CloudTrail audit log delivery, and SNS email subscription confirmation. |
+| Application Validation | Tested ticket creation, status updates, attachment upload and download, and successful ticket creation following an instance failure. |
+
+The project documentation includes the architecture design rationale, SVG and Mermaid diagrams, CloudFormation template, application source code, implementation evidence, testing results, security considerations, cost trade-offs, and deployment and cleanup guides.
+
+**[Explore Capstone Project 01 — Complete Documentation](Labs/Capstone%20Project%2001/README.md)**
 
 The labs also reinforce concepts relevant to the **AWS Certified Solutions Architect – Associate (SAA-C03)** exam.
 

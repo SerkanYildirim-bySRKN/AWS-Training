@@ -1,0 +1,25 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Compute | load balancing and lifecycle\nHealth-aware routing • replaceable servers • CPU target tracking"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+origin [label="CloudFront VPC origin", color="#A879D6"];
+alb [label="Internal ALB • listener 80", color="#A879D6"];
+tg [label="Target group • HTTP 8000\n/health • 200", color="#A879D6"];
+a [label="EC2 A • private AZ A", color="#FFB454"];
+b [label="EC2 B • private AZ B", color="#FFB454"];
+asg [label="Auto Scaling Group\n2 / 2 / 6", color="#FFB454"];
+lt [label="Launch template\nAL2023 • IAM • IMDSv2 • User Data", color="#FFB454"];
+cpu [label="CloudWatch CPU metric\nTarget 50%", color="#E28CC8"];
+data [label="DynamoDB + S3\nPersistent state", color="#79B8F3"];
+origin -> alb [label="", style=solid];
+alb -> tg [label="", style=solid];
+tg -> a [label="healthy target", style=solid];
+tg -> b [label="healthy target", style=solid];
+tg -> asg [label="ELB health", style=dashed, color="#6C91AA", constraint=false];
+lt -> asg [label="launch config", style=dashed, color="#6C91AA", constraint=false];
+cpu -> asg [label="scaling policy", style=dashed, color="#6C91AA", constraint=false];
+asg -> a [label="manage", style=dashed, color="#6C91AA", constraint=false];
+asg -> b [label="manage", style=dashed, color="#6C91AA", constraint=false];
+a -> data [label="", style=solid];
+b -> data [label="", style=solid];
+}

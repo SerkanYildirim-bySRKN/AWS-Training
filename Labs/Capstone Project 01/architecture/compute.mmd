@@ -1,0 +1,38 @@
+flowchart TB
+  origin["CloudFront VPC origin"]
+  alb["Internal ALB • listener 80"]
+  tg["Target group • HTTP 8000<br/>/health • 200"]
+  a["EC2 A • private AZ A"]
+  b["EC2 B • private AZ B"]
+  asg["Auto Scaling Group<br/>2 / 2 / 6"]
+  lt["Launch template<br/>AL2023 • IAM • IMDSv2 • User Data"]
+  cpu["CloudWatch CPU metric<br/>Target 50%"]
+  data["DynamoDB + S3<br/>Persistent state"]
+  origin --> alb
+  alb --> tg
+  tg -->|"healthy target"| a
+  tg -->|"healthy target"| b
+  tg -. "ELB health" .-> asg
+  lt -. "launch config" .-> asg
+  cpu -. "scaling policy" .-> asg
+  asg -. "manage" .-> a
+  asg -. "manage" .-> b
+  a --> data
+  b --> data
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class origin edge;
+  class alb edge;
+  class tg edge;
+  class a compute;
+  class b compute;
+  class asg compute;
+  class lt compute;
+  class cpu ops;
+  class data data;

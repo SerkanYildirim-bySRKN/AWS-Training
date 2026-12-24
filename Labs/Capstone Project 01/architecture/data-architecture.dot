@@ -1,0 +1,22 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Data | persistence and encryption\nShared storage independent of compute lifecycle"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+app [label="EC2 application instances\nBoto3 + scoped IAM role", color="#FFB454"];
+ep [label="Gateway endpoints", color="#72C4B2"];
+table [label="DynamoDB Tickets\nTicketID • on-demand • PITR", color="#79B8F3"];
+gsi [label="StatusCreatedIndex\nTicketStatus + CreatedAt", color="#79B8F3"];
+s3 [label="S3 attachments\nPrivate • versioned • SSE-KMS", color="#8CCB7B"];
+key [label="Data KMS key\nRotation enabled", color="#E36B7E"];
+trail [label="CloudTrail", color="#E28CC8"];
+audit [label="S3 audit bucket\nSSE-S3 default", color="#8CCB7B"];
+akey [label="Separate audit KMS key\nTrail log SSE-KMS", color="#E36B7E"];
+app -> ep [label="API calls", style=solid];
+ep -> table [label="tickets + metadata", style=solid];
+ep -> s3 [label="file data", style=solid];
+table -> gsi [label="index", style=dashed, color="#6C91AA", constraint=false];
+key -> table [label="encrypt", style=dashed, color="#6C91AA", constraint=false];
+key -> s3 [label="encrypt", style=dashed, color="#6C91AA", constraint=false];
+trail -> audit [label="encrypted log objects", style=solid];
+akey -> trail [label="encrypt", style=dashed, color="#6C91AA", constraint=false];
+}

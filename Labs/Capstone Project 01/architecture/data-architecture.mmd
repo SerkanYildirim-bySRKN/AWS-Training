@@ -1,0 +1,35 @@
+flowchart TB
+  app["EC2 application instances<br/>Boto3 + scoped IAM role"]
+  ep["Gateway endpoints"]
+  table["DynamoDB Tickets<br/>TicketID • on-demand • PITR"]
+  gsi["StatusCreatedIndex<br/>TicketStatus + CreatedAt"]
+  s3["S3 attachments<br/>Private • versioned • SSE-KMS"]
+  key["Data KMS key<br/>Rotation enabled"]
+  trail["CloudTrail"]
+  audit["S3 audit bucket<br/>SSE-S3 default"]
+  akey["Separate audit KMS key<br/>Trail log SSE-KMS"]
+  app -->|"API calls"| ep
+  ep -->|"tickets + metadata"| table
+  ep -->|"file data"| s3
+  table -. "index" .-> gsi
+  key -. "encrypt" .-> table
+  key -. "encrypt" .-> s3
+  trail -->|"encrypted log objects"| audit
+  akey -. "encrypt" .-> trail
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class app compute;
+  class ep net;
+  class table data;
+  class gsi data;
+  class s3 storage;
+  class key sec;
+  class trail ops;
+  class audit storage;
+  class akey sec;

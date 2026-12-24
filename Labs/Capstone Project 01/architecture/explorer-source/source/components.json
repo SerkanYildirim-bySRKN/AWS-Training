@@ -1,0 +1,1490 @@
+{
+  "users": {
+    "title": "Authorized viewers",
+    "category": "Access",
+    "icon": "users",
+    "overview": "The people permitted to access the AITS web application through its public CloudFront endpoint.",
+    "purpose": "Provide a controlled entry point for support ticket submission and viewing without exposing the application servers.",
+    "config": [
+      [
+        "Entry point",
+        "CloudFront HTTPS endpoint"
+      ],
+      [
+        "Transport",
+        "HTTPS 443"
+      ],
+      [
+        "Access model",
+        "Approved IPv4 ranges"
+      ]
+    ],
+    "security": "The edge WAF blocks IPv4 addresses outside the allowlist. This is network-level access control, not individual application authentication or tenant isolation.",
+    "how": [
+      "The viewer sends an HTTPS request to CloudFront.",
+      "The global WAF evaluates the source address and rate.",
+      "CloudFront forwards an allowed request through the private VPC origin."
+    ]
+  },
+  "cloudfront": {
+    "title": "Amazon CloudFront",
+    "category": "Global edge",
+    "icon": "cloudfront",
+    "overview": "A managed content delivery network that accepts web requests at the AWS edge and routes them to an origin.",
+    "purpose": "Provide the public HTTPS entry point for the help desk while keeping the Application Load Balancer internal.",
+    "config": [
+      [
+        "Viewer protocol",
+        "HTTPS only · HTTP/2 and HTTP/3"
+      ],
+      [
+        "Origin",
+        "CloudFront VPC origin"
+      ],
+      [
+        "Cache policy",
+        "Caching disabled"
+      ],
+      [
+        "Methods",
+        "All seven standard HTTP methods"
+      ],
+      [
+        "Origin read timeout",
+        "60 seconds"
+      ]
+    ],
+    "security": "The default CloudFront TLS certificate protects viewer traffic; global WAF enforces the source allowlist and rate limit. The connection within the VPC uses HTTP, not end-to-end TLS.",
+    "how": [
+      "Receive the viewer HTTPS request.",
+      "Apply global WAF rules at the edge.",
+      "Forward dynamic application traffic through the VPC origin to the internal ALB."
+    ]
+  },
+  "origin": {
+    "title": "CloudFront VPC origin",
+    "category": "Private connectivity",
+    "icon": "cloudfront",
+    "overview": "A CloudFront-managed private connection from the distribution to an internal origin inside the VPC.",
+    "purpose": "Avoid placing the ALB or application instances on the public internet.",
+    "config": [
+      [
+        "Origin target",
+        "Internal Application Load Balancer"
+      ],
+      [
+        "Origin protocol",
+        "HTTP only"
+      ],
+      [
+        "Origin port",
+        "80"
+      ],
+      [
+        "Origin read timeout",
+        "60 seconds"
+      ]
+    ],
+    "security": "The ALB ingress permits CloudFront origin traffic via the AWS-managed origin-facing prefix list, with an optional service-managed security group configuration. No public ALB is required.",
+    "how": [
+      "CloudFront resolves the configured VPC origin.",
+      "Service-managed private connectivity reaches the internal ALB.",
+      "The ALB forwards to healthy targets on port 8000."
+    ]
+  },
+  "global-waf": {
+    "title": "Global AWS WAF",
+    "category": "Edge security",
+    "icon": "waf",
+    "overview": "An AWS WAF web ACL associated with the CloudFront distribution.",
+    "purpose": "Enforce the approved IPv4 allowlist and reduce excessive request rates before traffic reaches the private application.",
+    "config": [
+      [
+        "Scope",
+        "CLOUDFRONT"
+      ],
+      [
+        "Default rate threshold",
+        "2,000 requests per IP / 300 seconds (approximate)"
+      ],
+      [
+        "Managed common rules",
+        "Count mode by default"
+      ],
+      [
+        "Observability",
+        "CloudWatch metrics and sampled requests"
+      ]
+    ],
+    "security": "Unapproved source addresses and rate-limit violations are blocked. Count-mode common rules record matches rather than block by default; the body size rule is explicitly counted.",
+    "how": [
+      "Evaluate the viewer source against the IP set.",
+      "Apply the rate-based rule.",
+      "Count common rule matches or enforce the configured mode, then allow eligible requests to continue."
+    ]
+  },
+  "regional-waf": {
+    "title": "Regional AWS WAF",
+    "category": "Origin security",
+    "icon": "waf",
+    "overview": "A regional WAF web ACL associated with the internal Application Load Balancer.",
+    "purpose": "Provide visibility into common web-attack patterns at the origin as a second security control.",
+    "config": [
+      [
+        "Scope",
+        "REGIONAL"
+      ],
+      [
+        "Association",
+        "Internal ALB"
+      ],
+      [
+        "Default action",
+        "Allow"
+      ],
+      [
+        "AWS common rules",
+        "Count only"
+      ],
+      [
+        "Metrics",
+        "CloudWatch enabled; sampled requests disabled"
+      ]
+    ],
+    "security": "This regional ACL observes common-rule matches. It does not replace the enforcing global WAF; the managed rules are not blocking in this configuration.",
+    "how": [
+      "Inspect HTTP requests arriving at the ALB.",
+      "Count common rule matches.",
+      "Report metrics while the listener forwards permitted requests."
+    ]
+  },
+  "alb": {
+    "title": "Internal Application Load Balancer",
+    "category": "Application delivery",
+    "icon": "alb",
+    "overview": "A Layer 7 load balancer that distributes incoming HTTP requests across registered application instances.",
+    "purpose": "Provide a stable private origin and route requests to healthy servers across two Availability Zones.",
+    "config": [
+      [
+        "Scheme",
+        "Internal IPv4"
+      ],
+      [
+        "Listener",
+        "HTTP 80"
+      ],
+      [
+        "Targets",
+        "Instance target group · HTTP 8000"
+      ],
+      [
+        "Health probe",
+        "/health · every 20 s · timeout 5 s"
+      ],
+      [
+        "Subnets",
+        "Private A and B"
+      ]
+    ],
+    "security": "Only CloudFront origin-facing ingress is permitted on TCP 80. The ALB drops invalid HTTP header fields. EC2 targets accept port 8000 only from the ALB security group.",
+    "how": [
+      "Receive the request from the VPC origin.",
+      "Evaluate the regional WAF when enabled.",
+      "Select a healthy EC2 target and forward the request on TCP 8000."
+    ]
+  },
+  "target-group": {
+    "title": "EC2 target group",
+    "category": "Application delivery",
+    "icon": "alb",
+    "overview": "The ALB target group defines which EC2 instances receive application requests.",
+    "purpose": "Decouple load balancing from the lifecycle of individual servers as the Auto Scaling group replaces or scales them.",
+    "config": [
+      [
+        "Target type",
+        "Instance"
+      ],
+      [
+        "Protocol / port",
+        "HTTP 8000"
+      ],
+      [
+        "Probe",
+        "GET /health; HTTP 200"
+      ],
+      [
+        "Timing",
+        "20 s interval; 5 s timeout"
+      ],
+      [
+        "Thresholds",
+        "2 healthy / 3 unhealthy"
+      ],
+      [
+        "Deregistration delay",
+        "30 seconds"
+      ]
+    ],
+    "security": "The target security group restricts TCP 8000 to the ALB security group. The health endpoint checks the local process, not every downstream data service.",
+    "how": [
+      "Auto Scaling registers instances.",
+      "The ALB evaluates health on each target.",
+      "The ALB sends new requests only to healthy targets under normal healthy-target routing."
+    ]
+  },
+  "ec2-a": {
+    "title": "Amazon EC2 · us-east-1a",
+    "category": "Compute",
+    "icon": "instance",
+    "overview": "A private Amazon Linux 2023 compute instance running the Flask help desk application behind Gunicorn.",
+    "purpose": "Handle web requests and access shared application data; having capacity in two Availability Zones avoids depending on a single server.",
+    "config": [
+      [
+        "Availability Zone",
+        "us-east-1a"
+      ],
+      [
+        "Subnet",
+        "10.0.3.0/24 (private)"
+      ],
+      [
+        "Instance type",
+        "t3.small (configured default)"
+      ],
+      [
+        "Operating system",
+        "Amazon Linux 2023 · x86_64"
+      ],
+      [
+        "App listener",
+        "Gunicorn · port 8000"
+      ],
+      [
+        "Root volume",
+        "10 GiB encrypted gp3"
+      ]
+    ],
+    "security": "No public IPv4 address or inbound SSH. App security group allows only TCP 8000 from the ALB. IMDSv2 is required and an IAM instance profile provides temporary credentials; outbound connectivity uses the subnet routes.",
+    "how": [
+      "Receive a request from the ALB.",
+      "Gunicorn invokes Flask under a dedicated service user.",
+      "Read or write shared DynamoDB tickets and S3 attachments using gateway endpoints.",
+      "Return the response; logs and metrics support operational diagnosis."
+    ]
+  },
+  "ec2-b": {
+    "title": "Amazon EC2 · us-east-1b",
+    "category": "Compute",
+    "icon": "instance",
+    "overview": "A private Amazon Linux 2023 compute instance running the Flask help desk application behind Gunicorn.",
+    "purpose": "Handle web requests and access shared application data; having capacity in two Availability Zones avoids depending on a single server.",
+    "config": [
+      [
+        "Availability Zone",
+        "us-east-1b"
+      ],
+      [
+        "Subnet",
+        "10.0.4.0/24 (private)"
+      ],
+      [
+        "Instance type",
+        "t3.small (configured default)"
+      ],
+      [
+        "Operating system",
+        "Amazon Linux 2023 · x86_64"
+      ],
+      [
+        "App listener",
+        "Gunicorn · port 8000"
+      ],
+      [
+        "Root volume",
+        "10 GiB encrypted gp3"
+      ]
+    ],
+    "security": "No public IPv4 address or inbound SSH. App security group allows only TCP 8000 from the ALB. IMDSv2 is required and an IAM instance profile provides temporary credentials; outbound connectivity uses the subnet routes.",
+    "how": [
+      "Receive a request from the ALB.",
+      "Gunicorn invokes Flask under a dedicated service user.",
+      "Read or write shared DynamoDB tickets and S3 attachments using gateway endpoints.",
+      "Return the response; logs and metrics support operational diagnosis."
+    ]
+  },
+  "vpc": {
+    "title": "AwesomeITS VPC",
+    "category": "Networking",
+    "icon": "vpc",
+    "overview": "An isolated IPv4 virtual network containing two public and two private subnets across two Availability Zones.",
+    "purpose": "Separate the private application plane from internet egress and define controlled routes to managed services.",
+    "config": [
+      [
+        "Region",
+        "us-east-1"
+      ],
+      [
+        "CIDR",
+        "10.0.0.0/16"
+      ],
+      [
+        "Public subnets",
+        "10.0.1.0/24 · 10.0.2.0/24"
+      ],
+      [
+        "Private subnets",
+        "10.0.3.0/24 · 10.0.4.0/24"
+      ],
+      [
+        "DNS",
+        "Support and hostnames enabled"
+      ]
+    ],
+    "security": "The ALB and EC2 instances remain private. Security groups control origin and application access. The architecture does not claim a custom restrictive network ACL.",
+    "how": [
+      "Connect the private origin to the internal ALB.",
+      "Route the two private subnets to their local NAT gateways by default.",
+      "Prefer gateway-endpoint routes for regional S3 and DynamoDB traffic."
+    ]
+  },
+  "nat-a": {
+    "title": "NAT gateway A",
+    "category": "Internet egress",
+    "icon": "nat",
+    "overview": "A managed IPv4 network address translation gateway in the public subnet of Availability Zone A.",
+    "purpose": "Allow private application instances to reach package repositories and public APIs without giving them public IP addresses.",
+    "config": [
+      [
+        "Availability Zone",
+        "us-east-1a"
+      ],
+      [
+        "Public subnet",
+        "10.0.1.0/24"
+      ],
+      [
+        "Private source subnet",
+        "10.0.3.0/24"
+      ],
+      [
+        "Address",
+        "Elastic IP assigned"
+      ],
+      [
+        "Upstream route",
+        "Public route table → Internet gateway"
+      ]
+    ],
+    "security": "NAT supports connections initiated from the private subnet; it does not publish inbound application listeners. S3 and DynamoDB use gateway endpoints instead when matching their service routes.",
+    "how": [
+      "A private instance sends public-destination traffic to its AZ-specific default route.",
+      "NAT translates the source to its Elastic IP.",
+      "The Internet gateway provides outbound connectivity and return traffic follows the session."
+    ]
+  },
+  "subnet-a": {
+    "title": "Private subnet A",
+    "category": "Networking",
+    "icon": "subnet",
+    "overview": "The application subnet in Availability Zone A, containing private compute capacity and ALB connectivity.",
+    "purpose": "Place application resources away from direct public internet access while preserving cross-AZ availability.",
+    "config": [
+      [
+        "AZ",
+        "us-east-1a"
+      ],
+      [
+        "CIDR",
+        "10.0.3.0/24"
+      ],
+      [
+        "Default route",
+        "NAT gateway A"
+      ],
+      [
+        "Service routes",
+        "S3 and DynamoDB gateway endpoints"
+      ]
+    ],
+    "security": "Instances are launched without public IPv4 addresses. The app security group permits only the ALB on TCP 8000. Routes do not directly target the Internet gateway.",
+    "how": [
+      "Host private application instances and a load-balancer attachment.",
+      "Use service prefix routes for supported AWS data services.",
+      "Send other outbound IPv4 traffic to the local NAT gateway."
+    ]
+  },
+  "route-a": {
+    "title": "Private route table A",
+    "category": "Networking",
+    "icon": "router",
+    "overview": "The routing rules associated with private subnet A.",
+    "purpose": "Keep internet egress local to the Availability Zone while bypassing NAT for the two supported regional data services.",
+    "config": [
+      [
+        "Associated subnet",
+        "10.0.3.0/24"
+      ],
+      [
+        "Default IPv4 destination",
+        "0.0.0.0/0 → NAT A"
+      ],
+      [
+        "More specific routes",
+        "S3 and DynamoDB gateway endpoints"
+      ]
+    ],
+    "security": "A route determines the traffic path, not authorization. Security groups, IAM and storage policies still govern access.",
+    "how": [
+      "Compare a packet’s destination with the route table.",
+      "Use a matching S3 or DynamoDB prefix-list route.",
+      "Otherwise route public IPv4 destinations through the AZ-specific NAT gateway."
+    ]
+  },
+  "nat-b": {
+    "title": "NAT gateway B",
+    "category": "Internet egress",
+    "icon": "nat",
+    "overview": "A managed IPv4 network address translation gateway in the public subnet of Availability Zone B.",
+    "purpose": "Allow private application instances to reach package repositories and public APIs without giving them public IP addresses.",
+    "config": [
+      [
+        "Availability Zone",
+        "us-east-1b"
+      ],
+      [
+        "Public subnet",
+        "10.0.2.0/24"
+      ],
+      [
+        "Private source subnet",
+        "10.0.4.0/24"
+      ],
+      [
+        "Address",
+        "Elastic IP assigned"
+      ],
+      [
+        "Upstream route",
+        "Public route table → Internet gateway"
+      ]
+    ],
+    "security": "NAT supports connections initiated from the private subnet; it does not publish inbound application listeners. S3 and DynamoDB use gateway endpoints instead when matching their service routes.",
+    "how": [
+      "A private instance sends public-destination traffic to its AZ-specific default route.",
+      "NAT translates the source to its Elastic IP.",
+      "The Internet gateway provides outbound connectivity and return traffic follows the session."
+    ]
+  },
+  "subnet-b": {
+    "title": "Private subnet B",
+    "category": "Networking",
+    "icon": "subnet",
+    "overview": "The application subnet in Availability Zone B, containing private compute capacity and ALB connectivity.",
+    "purpose": "Place application resources away from direct public internet access while preserving cross-AZ availability.",
+    "config": [
+      [
+        "AZ",
+        "us-east-1b"
+      ],
+      [
+        "CIDR",
+        "10.0.4.0/24"
+      ],
+      [
+        "Default route",
+        "NAT gateway B"
+      ],
+      [
+        "Service routes",
+        "S3 and DynamoDB gateway endpoints"
+      ]
+    ],
+    "security": "Instances are launched without public IPv4 addresses. The app security group permits only the ALB on TCP 8000. Routes do not directly target the Internet gateway.",
+    "how": [
+      "Host private application instances and a load-balancer attachment.",
+      "Use service prefix routes for supported AWS data services.",
+      "Send other outbound IPv4 traffic to the local NAT gateway."
+    ]
+  },
+  "route-b": {
+    "title": "Private route table B",
+    "category": "Networking",
+    "icon": "router",
+    "overview": "The routing rules associated with private subnet B.",
+    "purpose": "Keep internet egress local to the Availability Zone while bypassing NAT for the two supported regional data services.",
+    "config": [
+      [
+        "Associated subnet",
+        "10.0.4.0/24"
+      ],
+      [
+        "Default IPv4 destination",
+        "0.0.0.0/0 → NAT B"
+      ],
+      [
+        "More specific routes",
+        "S3 and DynamoDB gateway endpoints"
+      ]
+    ],
+    "security": "A route determines the traffic path, not authorization. Security groups, IAM and storage policies still govern access.",
+    "how": [
+      "Compare a packet’s destination with the route table.",
+      "Use a matching S3 or DynamoDB prefix-list route.",
+      "Otherwise route public IPv4 destinations through the AZ-specific NAT gateway."
+    ]
+  },
+  "igw": {
+    "title": "Internet gateway",
+    "category": "Networking",
+    "icon": "igw",
+    "overview": "A VPC attachment that provides connectivity between public-subnet resources and the internet.",
+    "purpose": "Support the public NAT gateways and satisfy the VPC connectivity requirements of the configured origin.",
+    "config": [
+      [
+        "Attachment",
+        "AwesomeITS VPC"
+      ],
+      [
+        "Public default route",
+        "0.0.0.0/0 → IGW"
+      ],
+      [
+        "Used by",
+        "NAT gateway A and B"
+      ]
+    ],
+    "security": "Private route tables do not point directly to the Internet gateway. The ALB and EC2 instances have no public application ingress.",
+    "how": [
+      "Receive traffic from the NAT gateway using the public route table.",
+      "Forward outbound IPv4 traffic to the internet.",
+      "Return traffic reaches the connection’s public address and is translated by NAT."
+    ]
+  },
+  "dynamo-endpoint": {
+    "title": "DynamoDB gateway endpoint",
+    "category": "Private service routing",
+    "icon": "endpoint",
+    "overview": "A VPC gateway endpoint that installs service-specific routes for regional Amazon DynamoDB traffic.",
+    "purpose": "Allow both private EC2 application servers to reach DynamoDB without using NAT gateways for matching regional service requests.",
+    "config": [
+      [
+        "Endpoint type",
+        "Gateway"
+      ],
+      [
+        "Region",
+        "us-east-1"
+      ],
+      [
+        "Route associations",
+        "Both private route tables"
+      ],
+      [
+        "Client transport",
+        "HTTPS"
+      ]
+    ],
+    "security": "Gateway endpoints are route constructs, not proxy servers or interface endpoints. IAM still limits the application’s API actions and the destination service enforces its permissions.",
+    "how": [
+      "The application issues an HTTPS request to DynamoDB.",
+      "The route table matches the AWS service prefix list.",
+      "The gateway endpoint routes the request to the managed regional service."
+    ]
+  },
+  "s3-endpoint": {
+    "title": "S3 gateway endpoint",
+    "category": "Private service routing",
+    "icon": "endpoint",
+    "overview": "A VPC gateway endpoint that installs service-specific routes for regional Amazon S3 traffic.",
+    "purpose": "Allow both private EC2 application servers to reach S3 without using NAT gateways for matching regional service requests.",
+    "config": [
+      [
+        "Endpoint type",
+        "Gateway"
+      ],
+      [
+        "Region",
+        "us-east-1"
+      ],
+      [
+        "Route associations",
+        "Both private route tables"
+      ],
+      [
+        "Client transport",
+        "HTTPS"
+      ]
+    ],
+    "security": "Gateway endpoints are route constructs, not proxy servers or interface endpoints. IAM still limits the application’s API actions and the destination service enforces its permissions.",
+    "how": [
+      "The application issues an HTTPS request to S3.",
+      "The route table matches the AWS service prefix list.",
+      "The gateway endpoint routes the request to the managed regional service."
+    ]
+  },
+  "dynamodb": {
+    "title": "Amazon DynamoDB",
+    "category": "Data persistence",
+    "icon": "dynamodb",
+    "overview": "A fully managed NoSQL key-value and document database holding support ticket records.",
+    "purpose": "Keep durable ticket data independent of individual web servers and support efficient status-based queries.",
+    "config": [
+      [
+        "Capacity mode",
+        "On demand (PAY_PER_REQUEST)"
+      ],
+      [
+        "Partition key",
+        "TicketID · string"
+      ],
+      [
+        "Global secondary index",
+        "StatusCreatedIndex"
+      ],
+      [
+        "Index keys",
+        "TicketStatus + CreatedAt"
+      ],
+      [
+        "Recovery",
+        "Point-in-time recovery enabled"
+      ],
+      [
+        "Retention",
+        "Retained on stack deletion/replacement"
+      ]
+    ],
+    "security": "Encrypted with the application customer-managed KMS key. The EC2 role is scoped to the application table and index; the gateway endpoint provides private routing, not authorization.",
+    "how": [
+      "Flask generates a unique ticket ID and calls PutItem.",
+      "DynamoDB persists the record and projects it into the status index.",
+      "Status queries use the index, returning up to 50 matching records newest first."
+    ]
+  },
+  "s3": {
+    "title": "Amazon S3 · attachments",
+    "category": "Object storage",
+    "icon": "s3",
+    "overview": "A private object-storage bucket that stores attachment files separately from ticket metadata.",
+    "purpose": "Allow both servers to access the same attachment store while keeping DynamoDB records compact.",
+    "config": [
+      [
+        "Versioning",
+        "Enabled"
+      ],
+      [
+        "Default encryption",
+        "SSE-KMS · application key"
+      ],
+      [
+        "S3 Bucket Key",
+        "Enabled"
+      ],
+      [
+        "Noncurrent versions",
+        "Expire after 30 days"
+      ],
+      [
+        "Incomplete multipart uploads",
+        "Abort after 7 days"
+      ],
+      [
+        "Retention",
+        "Retained on stack deletion/replacement"
+      ]
+    ],
+    "security": "All public-access-block controls are enabled, ownership is bucket owner enforced and insecure transport is denied. Scoped application permissions allow intended attachment operations only.",
+    "how": [
+      "Flask validates the upload size and sanitizes the name.",
+      "Store the object through the S3 gateway endpoint.",
+      "Write the object key and filename to the ticket. If the ticket write fails, attempt compensating deletion."
+    ]
+  },
+  "kms": {
+    "title": "AWS KMS · application key",
+    "category": "Encryption",
+    "icon": "kms",
+    "overview": "A customer-managed symmetric AWS KMS key used by the application data services.",
+    "purpose": "Protect DynamoDB tickets and S3 attachments at rest under one application-specific key.",
+    "config": [
+      [
+        "Key rotation",
+        "Enabled"
+      ],
+      [
+        "Protected services",
+        "DynamoDB and attachments bucket"
+      ],
+      [
+        "Key policy",
+        "Account IAM policy delegation"
+      ],
+      [
+        "Retention",
+        "Retained on deletion/replacement"
+      ]
+    ],
+    "security": "Access requires authorized IAM and key-policy permissions. The audit trail has a separate key, separating application data and audit encryption.",
+    "how": [
+      "S3 and DynamoDB use the configured KMS key for encryption at rest.",
+      "AWS services perform integrated key operations as authorized.",
+      "The key is rotated according to enabled rotation settings."
+    ]
+  },
+  "asg": {
+    "title": "EC2 Auto Scaling group",
+    "category": "Compute resilience",
+    "icon": "asg",
+    "overview": "A managed group that maintains the required number of instances using a shared launch template.",
+    "purpose": "Distribute application capacity across two private subnets, replace failed instances and scale based on CPU utilization.",
+    "config": [
+      [
+        "Minimum / desired / maximum",
+        "2 / 2 / 6 instances"
+      ],
+      [
+        "Scaling target",
+        "Average ASG CPU 50%"
+      ],
+      [
+        "Health check type",
+        "ELB"
+      ],
+      [
+        "Grace period",
+        "900 seconds"
+      ],
+      [
+        "Default warmup",
+        "180 seconds"
+      ],
+      [
+        "Rolling update",
+        "One instance per batch; minimum 1 in service"
+      ]
+    ],
+    "security": "New instances inherit private networking, the EC2 role, IMDSv2 and encrypted storage from the launch template. Replacement success depends on available capacity and successful bootstrap.",
+    "how": [
+      "Observe desired capacity and health information.",
+      "Launch a replacement or adjust capacity using the launch template.",
+      "Register instances with the ALB target group; healthy targets serve requests."
+    ]
+  },
+  "cfn": {
+    "title": "AWS CloudFormation",
+    "category": "Infrastructure deployment",
+    "icon": "cfn",
+    "overview": "Declarative infrastructure as code for provisioning and updating the AITS AWS resources.",
+    "purpose": "Keep network, compute, data, access, encryption and monitoring settings repeatable and centrally defined.",
+    "config": [
+      [
+        "Template",
+        "CloudOps Enterprise V3.1 · VPC origins"
+      ],
+      [
+        "Region",
+        "us-east-1"
+      ],
+      [
+        "Update strategy",
+        "Rolling ASG update with signals"
+      ],
+      [
+        "Retained resources",
+        "Application/audit keys, table, buckets"
+      ]
+    ],
+    "security": "Deployments require authorized AWS permissions and account prerequisites. Viewer CIDRs and optional alert email are supplied as parameters, not published in this explorer.",
+    "how": [
+      "Evaluate parameters and resource dependencies.",
+      "Create VPC, routing, security, data, compute and delivery resources.",
+      "Wait for instance bootstrap signals and report stack completion or rollback."
+    ]
+  },
+  "iam-ssm": {
+    "title": "IAM and AWS Systems Manager",
+    "category": "Identity & operations",
+    "icon": "ssm",
+    "overview": "An EC2 instance role supplies temporary AWS credentials; Systems Manager Session Manager provides identity-based administrative access.",
+    "purpose": "Give application instances the permissions needed for scoped service calls and manage instances without inbound SSH.",
+    "config": [
+      [
+        "Access",
+        "IAM instance profile"
+      ],
+      [
+        "Credential source",
+        "IMDSv2 required"
+      ],
+      [
+        "Administration",
+        "Session Manager"
+      ],
+      [
+        "Inbound SSH",
+        "Not configured"
+      ],
+      [
+        "Connectivity",
+        "Outbound service connectivity via NAT"
+      ]
+    ],
+    "security": "Role permissions are scoped to intended application resources; operator access requires appropriate IAM authorization and a registered, reachable managed instance. No long-lived access keys are embedded.",
+    "how": [
+      "The instance retrieves temporary credentials through IMDSv2.",
+      "The application uses those credentials for AWS API calls.",
+      "Authorized operators can start a Session Manager session without opening an inbound SSH port."
+    ]
+  },
+  "flow": {
+    "title": "VPC Flow Logs",
+    "category": "Network observability",
+    "icon": "flow",
+    "overview": "A VPC-level flow log capturing metadata about network traffic.",
+    "purpose": "Support network troubleshooting and inspection of accepted and rejected communications.",
+    "config": [
+      [
+        "Scope",
+        "VPC"
+      ],
+      [
+        "Traffic type",
+        "ALL"
+      ],
+      [
+        "Aggregation",
+        "60 seconds"
+      ],
+      [
+        "Destination",
+        "CloudWatch Logs"
+      ],
+      [
+        "Log retention",
+        "14 days"
+      ]
+    ],
+    "security": "A dedicated delivery role grants the flow-log service access to the log group. Flow logs record network metadata, not full packet contents.",
+    "how": [
+      "Capture network-flow metadata from the VPC.",
+      "Aggregate records within configured intervals.",
+      "Deliver the records to CloudWatch Logs for investigation."
+    ]
+  },
+  "cloudwatch": {
+    "title": "Amazon CloudWatch",
+    "category": "Observability",
+    "icon": "cloudwatch",
+    "overview": "AWS monitoring combining service metrics, logs, dashboards and operational alarms.",
+    "purpose": "Observe application availability, target health, EC2 behavior, network flows and data-service throttling.",
+    "config": [
+      [
+        "Log groups",
+        "Application/bootstrap and VPC flow"
+      ],
+      [
+        "Retention",
+        "14 days"
+      ],
+      [
+        "EC2 monitoring",
+        "Detailed monitoring enabled"
+      ],
+      [
+        "Alarms",
+        "Healthy targets, unhealthy targets, target 5XX, DynamoDB write throttles"
+      ],
+      [
+        "Notification target",
+        "SNS operations topic"
+      ]
+    ],
+    "security": "Metrics and logs are accessed through authorized IAM permissions. Operational alarms are separate from the ASG CPU target-tracking policy.",
+    "how": [
+      "Collect application logs, VPC flow records and AWS service metrics.",
+      "Evaluate alarms and display metrics on the operations dashboard.",
+      "Send alarm or recovery state notifications to SNS."
+    ]
+  },
+  "sns": {
+    "title": "Amazon SNS · operations alerts",
+    "category": "Notifications",
+    "icon": "sns",
+    "overview": "A managed publish/subscribe service that delivers alarm notifications to confirmed subscribers.",
+    "purpose": "Notify authorized operators when CloudWatch detects or clears a monitored operational issue.",
+    "config": [
+      [
+        "Topic",
+        "AITS operations alerts"
+      ],
+      [
+        "Publisher",
+        "CloudWatch alarm actions"
+      ],
+      [
+        "Subscription",
+        "Optional email; requires confirmation"
+      ],
+      [
+        "Message type",
+        "Alarm state notifications"
+      ]
+    ],
+    "security": "Subscription confirmation is required. The notification recipient and topic access are governed by the configured deployment and IAM permissions.",
+    "how": [
+      "CloudWatch evaluates alarm thresholds.",
+      "An alarm state transition publishes to the operations topic.",
+      "SNS delivers the notification to confirmed email subscribers."
+    ]
+  },
+  "trail": {
+    "title": "AWS CloudTrail",
+    "category": "Audit",
+    "icon": "trail",
+    "overview": "A multi-Region trail recording AWS API management events.",
+    "purpose": "Maintain an independent audit record of changes and administrative activity across AWS services.",
+    "config": [
+      [
+        "Trail scope",
+        "Multi-Region; global service events included"
+      ],
+      [
+        "Event selectors",
+        "Read and write management events"
+      ],
+      [
+        "Logging",
+        "Enabled when configured"
+      ],
+      [
+        "Integrity",
+        "Log file validation enabled"
+      ],
+      [
+        "Destination",
+        "Separate audit S3 bucket"
+      ]
+    ],
+    "security": "CloudTrail log files use a dedicated KMS key. The audit bucket policy restricts delivery and denies insecure transport. This is management-event logging, not all application requests or object data events.",
+    "how": [
+      "Capture eligible AWS API management activity.",
+      "Validate and encrypt delivered log files.",
+      "Deliver the audit records to the separate S3 bucket."
+    ]
+  },
+  "flask": {
+    "title": "Flask application",
+    "category": "Ticket processing",
+    "icon": "code",
+    "overview": "A Python web application running behind Gunicorn on both EC2 instances.",
+    "purpose": "Implement the help desk form, ticket workflow, attachment handling and status filtering.",
+    "config": [
+      [
+        "Runtime",
+        "Python / Flask · Gunicorn"
+      ],
+      [
+        "Listener",
+        "TCP 8000"
+      ],
+      [
+        "Persistence",
+        "DynamoDB and S3"
+      ],
+      [
+        "Initial ticket status",
+        "Set by application"
+      ],
+      [
+        "Health route",
+        "/health"
+      ]
+    ],
+    "security": "The process runs as a dedicated service user. IMDSv2-backed role credentials authorize AWS calls. The application is network-restricted, rather than individually authenticated.",
+    "how": [
+      "Parse submitted form fields.",
+      "Generate a unique ticket ID and optionally upload a file.",
+      "Write the record to DynamoDB and return a web response."
+    ]
+  },
+  "boto3": {
+    "title": "Boto3 client",
+    "category": "Service integration",
+    "icon": "role",
+    "overview": "The Python AWS SDK used by the Flask application to call AWS APIs.",
+    "purpose": "Allow the application to interact with DynamoDB and S3 without embedding long-lived AWS credentials.",
+    "config": [
+      [
+        "Credential provider",
+        "EC2 instance profile"
+      ],
+      [
+        "Transport",
+        "HTTPS"
+      ],
+      [
+        "API examples",
+        "PutItem, Query, PutObject"
+      ],
+      [
+        "Network",
+        "Regional gateway endpoints"
+      ]
+    ],
+    "security": "Temporary role credentials are retrieved from instance metadata with IMDSv2 required. IAM policy scopes applicable table, index, bucket and object actions.",
+    "how": [
+      "Obtain temporary credentials.",
+      "Sign a service API request.",
+      "Send it to the matching regional service endpoint over HTTPS."
+    ]
+  },
+  "upload": {
+    "title": "Upload request",
+    "category": "Ticket processing",
+    "icon": "code",
+    "overview": "An incoming multipart request that contains a support ticket and optional attachment.",
+    "purpose": "Validate attachments and create a safe object reference before the final ticket record is committed.",
+    "config": [
+      [
+        "Maximum request size",
+        "5 MiB (whole request)"
+      ],
+      [
+        "Filename handling",
+        "Sanitized before object key construction"
+      ],
+      [
+        "Destination",
+        "Private attachments bucket"
+      ]
+    ],
+    "security": "The request limit is not a guarantee that a full 5 MiB file will fit, since multipart overhead counts. Files are stored privately and do not use public object ACLs.",
+    "how": [
+      "Accept a permitted form submission.",
+      "Apply Flask’s request-size limit and sanitize the filename.",
+      "Store the object through the S3 gateway endpoint."
+    ]
+  },
+  "response": {
+    "title": "Application response",
+    "category": "Ticket processing",
+    "icon": "document",
+    "overview": "The response logic completes the ticket workflow after an attachment is stored.",
+    "purpose": "Associate the uploaded object with the ticket so both application servers can retrieve the same record metadata.",
+    "config": [
+      [
+        "Attachment reference",
+        "S3 object key and filename"
+      ],
+      [
+        "Database operation",
+        "Ticket PutItem"
+      ],
+      [
+        "Failure behavior",
+        "Best-effort object deletion if ticket write fails"
+      ]
+    ],
+    "security": "Metadata and objects are not committed as a distributed transaction. Compensating deletion is best-effort; the private bucket and encryption settings still apply.",
+    "how": [
+      "Store the object first.",
+      "Add its object key and filename to the ticket.",
+      "Commit the ticket record, or attempt cleanup if the record write fails."
+    ]
+  },
+  "status-filter": {
+    "title": "Status filter",
+    "category": "Ticket retrieval",
+    "icon": "users",
+    "overview": "An application UI control allowing the viewer to select a ticket status.",
+    "purpose": "Avoid scanning the entire tickets table to display a specific status.",
+    "config": [
+      [
+        "Filter",
+        "TicketStatus"
+      ],
+      [
+        "Query path",
+        "StatusCreatedIndex"
+      ],
+      [
+        "Display order",
+        "Newest first"
+      ]
+    ],
+    "security": "Access follows the same viewer and application security model. The filter is not a user- or tenant-level authorization boundary.",
+    "how": [
+      "Select a ticket status in the interface.",
+      "Send the filter to Flask.",
+      "The application queries the status index."
+    ]
+  },
+  "query": {
+    "title": "Application query",
+    "category": "Ticket retrieval",
+    "icon": "code",
+    "overview": "The application’s Boto3 Query operation against the DynamoDB global secondary index.",
+    "purpose": "Retrieve the matching status records in creation order efficiently.",
+    "config": [
+      [
+        "Index",
+        "StatusCreatedIndex"
+      ],
+      [
+        "Partition condition",
+        "TicketStatus matches filter"
+      ],
+      [
+        "Sort direction",
+        "Descending CreatedAt"
+      ],
+      [
+        "Limit",
+        "50 records"
+      ]
+    ],
+    "security": "The scoped instance role authorizes the query. GSI reads are eventually consistent, not guaranteed strongly consistent.",
+    "how": [
+      "Use the selected status as the partition-key condition.",
+      "Query the index with descending sort order.",
+      "Return up to 50 matching records for rendering."
+    ]
+  },
+  "gsi": {
+    "title": "StatusCreatedIndex",
+    "category": "Data indexing",
+    "icon": "gsi",
+    "overview": "A DynamoDB global secondary index with status and creation time as its key schema.",
+    "purpose": "Enable status-filtered lists ordered by creation time without a full-table scan.",
+    "config": [
+      [
+        "Partition key",
+        "TicketStatus · string"
+      ],
+      [
+        "Sort key",
+        "CreatedAt · string"
+      ],
+      [
+        "Projection",
+        "ALL"
+      ],
+      [
+        "Read consistency",
+        "Eventually consistent"
+      ]
+    ],
+    "security": "The application’s table/index IAM policy applies. Indexed records share the table’s encryption configuration.",
+    "how": [
+      "DynamoDB maintains the index as table items change.",
+      "The application supplies a status key.",
+      "Results can be ordered using the CreatedAt sort key."
+    ]
+  },
+  "ticket-list": {
+    "title": "Ticket list",
+    "category": "Ticket retrieval",
+    "icon": "document",
+    "overview": "The web application’s list of support tickets returned by the status query.",
+    "purpose": "Show the most recently created matching tickets to the viewer.",
+    "config": [
+      [
+        "Maximum query results",
+        "50 records"
+      ],
+      [
+        "Ordering",
+        "Newest first"
+      ],
+      [
+        "Data source",
+        "DynamoDB GSI"
+      ]
+    ],
+    "security": "The list uses the approved viewer access model. It does not implement individual user or tenant isolation.",
+    "how": [
+      "Read the queried records.",
+      "Render matching ticket information and attachment metadata.",
+      "Return the resulting web page through the ALB and CloudFront."
+    ]
+  },
+  "unavailable": {
+    "title": "Target unavailable",
+    "category": "Compute recovery",
+    "icon": "instance",
+    "overview": "An application target that is no longer healthy or has been terminated.",
+    "purpose": "Demonstrate how the architecture isolates a failed application server and restores desired capacity.",
+    "config": [
+      [
+        "Normal desired capacity",
+        "2 instances"
+      ],
+      [
+        "Health signals",
+        "EC2 / ELB"
+      ],
+      [
+        "Recovery mechanism",
+        "Auto Scaling replacement"
+      ]
+    ],
+    "security": "Health checks focus on the application process. One server termination was tested; this is not proof of whole-AZ recovery or a formal availability SLA.",
+    "how": [
+      "Detect target unavailability.",
+      "Route new requests to a remaining healthy target where available.",
+      "Auto Scaling restores desired capacity, subject to bootstrap and resource availability."
+    ]
+  },
+  "launch": {
+    "title": "EC2 launch template",
+    "category": "Compute provisioning",
+    "icon": "ec2",
+    "overview": "An EC2 launch configuration defining the machine image, storage, networking, instance profile and bootstrap process.",
+    "purpose": "Keep replacement or scaled instances consistent with the intended AITS application configuration.",
+    "config": [
+      [
+        "AMI",
+        "Latest Amazon Linux 2023 x86_64 SSM parameter"
+      ],
+      [
+        "Default type",
+        "t3.small"
+      ],
+      [
+        "Root volume",
+        "10 GiB gp3 · encrypted"
+      ],
+      [
+        "Monitoring",
+        "Detailed EC2 monitoring"
+      ],
+      [
+        "Bootstrap",
+        "User data; install dependencies and app"
+      ]
+    ],
+    "security": "Private interfaces, encrypted root disk and required IMDSv2 are defined. Dependencies and latest AMI are not pinned to a fully immutable release.",
+    "how": [
+      "Launch the instance with the selected AMI and profile.",
+      "Install packages and configure the service under a dedicated user.",
+      "Run health and application checks and signal CloudFormation on successful bootstrap."
+    ]
+  },
+  "registration": {
+    "title": "Target registration",
+    "category": "Compute recovery",
+    "icon": "alb",
+    "overview": "The process that registers new application instances with the ALB target group and evaluates their health.",
+    "purpose": "Bring replacement capacity into traffic rotation only after successful target-health checks.",
+    "config": [
+      [
+        "Port",
+        "HTTP 8000"
+      ],
+      [
+        "Probe",
+        "/health · HTTP 200"
+      ],
+      [
+        "Check interval",
+        "20 seconds"
+      ],
+      [
+        "Timeout",
+        "5 seconds"
+      ],
+      [
+        "Thresholds",
+        "2 healthy / 3 unhealthy"
+      ]
+    ],
+    "security": "Only the ALB security group may connect to port 8000. Local health checks confirm the process, not every downstream service.",
+    "how": [
+      "Auto Scaling attaches the new instance to the target group.",
+      "ALB polls the health path.",
+      "Upon passing the configured healthy threshold, the registered target becomes eligible for normal traffic."
+    ]
+  },
+  "metrics": {
+    "title": "Service metrics",
+    "category": "Observability",
+    "icon": "cloudwatch",
+    "overview": "Operational measurements generated by the application infrastructure and AWS managed services.",
+    "purpose": "Monitor signals related to application targets, EC2 performance, HTTP errors and data throttling.",
+    "config": [
+      [
+        "ALB",
+        "HealthyHostCount, UnHealthyHostCount, target 5XX"
+      ],
+      [
+        "DynamoDB",
+        "WriteThrottleEvents"
+      ],
+      [
+        "EC2",
+        "Detailed monitoring"
+      ],
+      [
+        "Destination",
+        "CloudWatch dashboard and alarms"
+      ]
+    ],
+    "security": "Metrics are not application traffic contents. Access is controlled by AWS IAM, and alarm thresholds are defined separately from scaling policies.",
+    "how": [
+      "AWS services report measurements.",
+      "CloudWatch aggregates them across the configured metric dimensions.",
+      "Alarms and dashboards use the resulting signals."
+    ]
+  },
+  "alarms": {
+    "title": "CloudWatch alarms",
+    "category": "Observability",
+    "icon": "alarm",
+    "overview": "Metric-threshold rules that detect configured operational conditions.",
+    "purpose": "Notify operations of unhealthy capacity, errors or write throttling.",
+    "config": [
+      [
+        "Healthy target alarm",
+        "Below 2 for two 60 s periods"
+      ],
+      [
+        "Unhealthy target alarm",
+        "At least 1 for two 60 s periods"
+      ],
+      [
+        "Target 5XX alarm",
+        "At least 5 for two 60 s periods"
+      ],
+      [
+        "DynamoDB throttle alarm",
+        "At least 1 for two 60 s periods"
+      ],
+      [
+        "Actions",
+        "SNS on alarm and OK"
+      ]
+    ],
+    "security": "Three alarms treat missing data as not breaching; the low healthy-target alarm treats missing data as breaching. Alarm events do not substitute for incident investigation.",
+    "how": [
+      "Evaluate metrics at one-minute periods.",
+      "Transition alarm state when configured evaluation conditions are met.",
+      "Publish notifications to SNS and use logs/dashboard to investigate."
+    ]
+  },
+  "email": {
+    "title": "Operations email",
+    "category": "Notifications",
+    "icon": "email",
+    "overview": "A confirmed Amazon SNS email subscription for operational notifications.",
+    "purpose": "Inform the operator of alarm state changes without requiring continuous dashboard monitoring.",
+    "config": [
+      [
+        "Protocol",
+        "Email"
+      ],
+      [
+        "Source",
+        "AITS operations SNS topic"
+      ],
+      [
+        "Activation",
+        "Recipient confirmation required"
+      ]
+    ],
+    "security": "The recipient address is intentionally not included. Delivery and access depend on the subscription and the operator’s authorization.",
+    "how": [
+      "SNS receives the CloudWatch alarm notification.",
+      "SNS delivers to the confirmed subscription.",
+      "The operator investigates using CloudWatch and authorized Session Manager access."
+    ]
+  },
+  "api-activity": {
+    "title": "AWS API activity",
+    "category": "Audit",
+    "icon": "trail",
+    "overview": "Management-plane operations made against AWS services, such as provisioning or configuration changes.",
+    "purpose": "Provide an independent record of administrative actions for later review.",
+    "config": [
+      [
+        "Event type",
+        "Read/write management events"
+      ],
+      [
+        "Coverage",
+        "All enabled trail Regions"
+      ],
+      [
+        "Global events",
+        "Included"
+      ]
+    ],
+    "security": "Only configured management events are included; application traffic, object-level activity and data events are not all captured by this trail.",
+    "how": [
+      "Record eligible AWS API activity.",
+      "CloudTrail assembles event records.",
+      "The trail delivers the encrypted files to its audit bucket."
+    ]
+  },
+  "audit-key": {
+    "title": "AWS KMS · audit key",
+    "category": "Audit encryption",
+    "icon": "kms",
+    "overview": "A separate customer-managed key dedicated to CloudTrail log encryption.",
+    "purpose": "Separate the protection of audit records from the application data key.",
+    "config": [
+      [
+        "Key rotation",
+        "Enabled"
+      ],
+      [
+        "Consumer",
+        "CloudTrail"
+      ],
+      [
+        "Retention",
+        "Retained on stack deletion/replacement"
+      ]
+    ],
+    "security": "The key policy authorizes the trail’s required encryption operations and account IAM controls. It is separate from the application KMS key.",
+    "how": [
+      "CloudTrail prepares log files.",
+      "Use the dedicated audit key for SSE-KMS.",
+      "Deliver encrypted trail files to the audit bucket."
+    ]
+  },
+  "audit-bucket": {
+    "title": "Amazon S3 · audit bucket",
+    "category": "Audit storage",
+    "icon": "bucket",
+    "overview": "A private S3 bucket used independently for CloudTrail log files.",
+    "purpose": "Retain management-event audit records outside the application data bucket.",
+    "config": [
+      [
+        "Versioning",
+        "Enabled"
+      ],
+      [
+        "Bucket default encryption",
+        "SSE-S3"
+      ],
+      [
+        "Delivered CloudTrail files",
+        "SSE-KMS using audit key"
+      ],
+      [
+        "Ownership",
+        "Bucket owner enforced"
+      ],
+      [
+        "Retention",
+        "Retained on stack deletion/replacement"
+      ]
+    ],
+    "security": "Public access is blocked and insecure transport is denied. The delivery policy restricts CloudTrail to the intended source and account path.",
+    "how": [
+      "Receive authorized CloudTrail log delivery.",
+      "Persist and version audit objects.",
+      "Authorized operators can review records and validate delivered log integrity."
+    ]
+  }
+}

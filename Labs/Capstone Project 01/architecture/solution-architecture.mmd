@@ -1,0 +1,83 @@
+flowchart TB
+  subgraph vpc["VPC 10.0.0.0/16 • us-east-1"]
+    igw["Internet gateway"]
+    natA["NAT gateway A<br/>Public 10.0.1.0/24"]
+    natB["NAT gateway B<br/>Public 10.0.2.0/24"]
+    alb["Internal ALB<br/>Private subnets A + B"]
+    a["EC2 A • t3.small<br/>Private 10.0.3.0/24"]
+    b["EC2 B • t3.small<br/>Private 10.0.4.0/24"]
+    ep["S3 + DynamoDB<br/>Gateway endpoints"]
+  end
+  subgraph region["Regional data and operational services"]
+    db["DynamoDB<br/>Tickets + GSI + PITR"]
+    s3["S3 attachments<br/>Versioned • private"]
+    key["Data KMS key"]
+    cw["CloudWatch<br/>Metrics • logs • alarms"]
+    sns["SNS<br/>Email subscription"]
+    trail["CloudTrail<br/>Multi-region management events"]
+    audit["S3 audit bucket<br/>Versioned"]
+    akey["Audit KMS key"]
+    ssm["Systems Manager<br/>Session Manager"]
+    rwaf["Regional WAF<br/>CRS Count"]
+    asg["Auto Scaling + launch template<br/>Min 2 / desired 2 / max 6"]
+  end
+  user["Approved IPv4 viewers"]
+  cf["CloudFront<br/>HTTPS only • caching disabled"]
+  waf["Global WAF<br/>IP allowlist + rate limit • CRS Count"]
+  origin["CloudFront VPC origin<br/>Private HTTP :80"]
+  user -->|"HTTPS 443"| cf
+  waf -. "associated" .-> cf
+  cf -->|"forward"| origin
+  origin -->|"HTTP 80"| alb
+  rwaf -. "associated" .-> alb
+  alb -->|"HTTP 8000"| a
+  alb -->|"HTTP 8000"| b
+  asg -. "manage" .-> a
+  asg -. "manage" .-> b
+  a -->|"AWS API"| ep
+  b -->|"AWS API"| ep
+  ep --> db
+  ep --> s3
+  a -. "egress" .-> natA
+  b -. "egress" .-> natB
+  natA -.-> igw
+  natB -.-> igw
+  key -. "encrypt" .-> db
+  key -. "encrypt" .-> s3
+  asg -. "metrics" .-> cw
+  alb -. "metrics" .-> cw
+  cw -. "app alarms" .-> sns
+  trail -->|"log delivery"| audit
+  akey -. "trail SSE-KMS" .-> audit
+  ssm -. "manage" .-> a
+  ssm -. "manage" .-> b
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class user neutral;
+  class cf edge;
+  class waf sec;
+  class origin edge;
+  class igw net;
+  class natA net;
+  class natB net;
+  class alb edge;
+  class rwaf sec;
+  class a compute;
+  class b compute;
+  class asg compute;
+  class ep net;
+  class db data;
+  class s3 storage;
+  class key sec;
+  class cw ops;
+  class sns ops;
+  class trail ops;
+  class audit storage;
+  class akey sec;
+  class ssm ops;

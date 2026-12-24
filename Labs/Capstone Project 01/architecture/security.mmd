@@ -1,0 +1,48 @@
+flowchart TB
+  u["Viewer IPv4 / HTTPS"]
+  ip["Global WAF rule 1<br/>NOT approved IP set"]
+  rate["Rule 2<br/>2,000 / IP / 5 min"]
+  crs["Rule 3<br/>AWS Common Rules Count"]
+  deny["BLOCK"]
+  cf["Default Allow → CloudFront"]
+  origin["Private VPC origin<br/>HTTP 80 • managed prefix list"]
+  reg["Regional WAF<br/>Count • default Allow"]
+  alb["Internal ALB"]
+  ec2["EC2 SG<br/>8000 from ALB SG only"]
+  ssm["Session Manager<br/>No inbound SSH"]
+  role["EC2 instance profile<br/>Scoped API access"]
+  data["DynamoDB / S3 / KMS"]
+  u --> ip
+  ip -->|"unapproved"| deny
+  ip -->|"approved"| rate
+  rate -->|"over limit"| deny
+  rate -->|"within limit"| crs
+  crs -->|"non-terminating result"| cf
+  cf --> origin
+  origin --> alb
+  reg -. "associated" .-> alb
+  alb -->|"HTTP 8000"| ec2
+  ssm -. "admin" .-> ec2
+  role -. "credentials" .-> ec2
+  ec2 -->|"authorized APIs"| data
+  classDef edge fill:#182638,stroke:#A879D6,color:#F3F6FA,stroke-width:1.5px;
+  classDef sec fill:#182638,stroke:#E36B7E,color:#F3F6FA,stroke-width:1.5px;
+  classDef compute fill:#182638,stroke:#FFB454,color:#F3F6FA,stroke-width:1.5px;
+  classDef net fill:#182638,stroke:#72C4B2,color:#F3F6FA,stroke-width:1.5px;
+  classDef data fill:#182638,stroke:#79B8F3,color:#F3F6FA,stroke-width:1.5px;
+  classDef storage fill:#182638,stroke:#8CCB7B,color:#F3F6FA,stroke-width:1.5px;
+  classDef ops fill:#182638,stroke:#E28CC8,color:#F3F6FA,stroke-width:1.5px;
+  classDef neutral fill:#182638,stroke:#A7B9CE,color:#F3F6FA,stroke-width:1.5px;
+  class u neutral;
+  class ip sec;
+  class rate sec;
+  class crs sec;
+  class deny sec;
+  class cf edge;
+  class origin net;
+  class reg sec;
+  class alb edge;
+  class ec2 compute;
+  class ssm ops;
+  class role sec;
+  class data data;

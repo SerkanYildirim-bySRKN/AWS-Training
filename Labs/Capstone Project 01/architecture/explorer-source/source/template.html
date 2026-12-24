@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071321">
+<title>AITS Architecture Explorer | Awesome IT Support</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<a class="skip" href="#diagram-stage">Skip to architecture</a>
+<div class="app" id="app">
+<header class="header">
+  <div class="identity">
+    <img id="brand" alt="Awesome IT Support" width="76" height="63">
+    <div><h1>AITS Architecture Explorer</h1><p>Awesome IT Support <span class="sep">/</span> AWS Cloud Infrastructure</p></div>
+  </div>
+  <div class="header-controls">
+    <div class="region" title="Architecture region"><span class="region-icon" aria-hidden="true">◎</span> <span>Region <strong>us-east-1</strong></span></div>
+    <button class="theme-toggle button" id="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><g id="sun-icon"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4m10.6 10.6 1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g><path id="moon-icon" d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/></svg>
+      <span id="theme-label">Light</span>
+    </button>
+  </div>
+</header>
+<div class="toolbar">
+  <nav id="tabs" class="tabs" aria-label="Architecture views">
+    <button type="button" class="tab active" data-view="overview" aria-current="page">Overview</button>
+    <button type="button" class="tab" data-view="network">Network</button>
+    <button type="button" class="tab" data-view="data">Data</button>
+    <button type="button" class="tab" data-view="operations">Operations</button>
+  </nav>
+  <div class="toolbar-right">
+    <p class="instruction" id="instruction">Select any component to explore</p>
+    <div class="actions" aria-label="Diagram controls">
+      <button class="button icon-button" id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+      <button class="button fit-button" id="fit" type="button" title="Fit diagram to canvas">Fit</button>
+      <button class="button icon-button" id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+      <button class="button icon-button fullscreen" id="fullscreen" type="button" aria-label="Enter full screen" title="Full screen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+    </div>
+  </div>
+</div>
+<main class="main" id="main">
+  <section class="canvas" id="diagram-stage" aria-label="Interactive AWS architecture" tabindex="0">
+    <div id="diagram" class="diagram"></div>
+  </section>
+  <aside class="drawer" id="drawer" aria-hidden="true" aria-label="Component details" inert>
+    <div class="drawer-head">
+      <div class="drawer-label"><span class="focus-dot"></span> Component focus</div>
+      <button class="button close-button" id="close-drawer" type="button" aria-label="Close component details" title="Close details (Esc)">×</button>
+    </div>
+    <div class="drawer-scroll" id="drawer-scroll">
+      <div class="component-heading"><div class="component-icon"><img id="detail-icon" alt=""></div><div><p class="component-category" id="detail-category"></p><h2 id="detail-title"></h2></div></div>
+      <div class="detail-content" id="detail-content"></div>
+    </div>
+  </aside>
+</main>
+<footer class="footer">
+  <div class="legend" aria-label="Flow legend">
+    <strong>Flow legend</strong><span><i class="request"></i>Request</span><span><i class="data"></i>Data</span><span><i class="egress"></i>Egress</span><span><i class="ops"></i>Operations</span><span><i class="security"></i>Security</span>
+  </div>
+  <div class="footer-right"><button type="button" class="button motion" id="motion" hidden>Pause motion</button><span id="status" role="status" aria-live="polite">Architecture overview</span></div>
+</footer>
+</div>
+<script>const MODEL=/*__DATA__*/;</script>
+<script>/*__JS__*/</script>
+</body>
+</html>

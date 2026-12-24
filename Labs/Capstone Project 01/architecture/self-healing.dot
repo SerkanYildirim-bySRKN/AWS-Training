@@ -1,0 +1,23 @@
+digraph G {
+graph [rankdir=TB, bgcolor="#0D1622", pad="0.32", nodesep="0.32", ranksep="0.48", splines=polyline, fontname="DejaVu Sans", fontsize=20, fontcolor="#F3F6FA", labelloc=t, label="Resilience | controlled instance termination\nObserved application continuity and automatic capacity recovery"];
+node [shape=box, style="rounded,filled", fillcolor="#182638", fontname="DejaVu Sans", fontsize=11, fontcolor="#F3F6FA", penwidth=1.5, margin="0.18,0.11"];
+edge [color="#91A6BB", fontcolor="#C3D1DF", fontname="DejaVu Sans", fontsize=9, arrowsize=0.65, penwidth=1.2];
+start [label="Initial state\n2 healthy targets", color="#A7B9CE"];
+old [label="AZ A • original EC2\ni-038c27ce0871fa919", color="#FFB454"];
+survivor [label="AZ B • existing EC2\ni-0b45f3d749e04e9b5", color="#FFB454"];
+dead [label="Original terminated\nNo manual replacement", color="#E36B7E"];
+ticket [label="New ticket created\nAITS-D1FA3CF1FAE9", color="#79B8F3"];
+asg [label="ASG detects capacity loss\nDesired capacity stays 2", color="#FFB454"];
+new [label="AZ A • replacement EC2\ni-0b4bc7741320d8937", color="#FFB454"];
+cw [label="CloudWatch target metrics\nHealthy count 2 → 1 → 2", color="#E28CC8"];
+end [label="Two running instances\nTarget capacity recovered", color="#A7B9CE"];
+start -> old [label="", style=solid];
+start -> survivor [label="", style=solid];
+old -> dead [label="terminate", style=solid];
+survivor -> ticket [label="serves request", style=solid];
+dead -> asg [label="", style=solid];
+asg -> new [label="automatic launch", style=solid];
+new -> cw [label="health telemetry", style=dashed, color="#6C91AA", constraint=false];
+ticket -> end [label="", style=dashed, color="#6C91AA", constraint=false];
+cw -> end [label="", style=solid];
+}
