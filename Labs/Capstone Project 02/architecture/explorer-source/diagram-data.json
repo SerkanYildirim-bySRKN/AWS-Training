@@ -1,891 +1,2099 @@
 {
-  "views": {
-    "overview": [
-      "DocFlow Enterprise | Final architecture",
-      "Employee portal \u2022 identity \u2022 secure event-driven intake \u2022 text extraction \u2022 observability",
-      1660,
-      976,
-      [
+  "components": {
+    "employee": {
+      "title": "Employee browser",
+      "category": "Employee access",
+      "icon": "users",
+      "docs": null,
+      "overview": "The employee browser is the client application, not an AWS service. It renders the workspace, lets users choose files and calls the application API over HTTPS. The browser can use a temporary access token to identify a signed-in employee and a presigned storage request to transfer a file without possessing AWS account credentials.",
+      "purpose": "Provide one workspace for employees to submit business documents, monitor security screening and extraction, and retrieve their own results.",
+      "config": [
         [
-          "employee",
-          "employee",
-          40,
-          165,
-          "Employee browser",
-          "HTTPS + JWT"
+          "Identity",
+          "Cognito user pool"
         ],
         [
-          "cognito",
-          "cognito",
-          375,
-          165,
-          "Amazon Cognito",
-          "Hosted sign-in / PKCE"
+          "Accepted files",
+          "PDF, JPEG, PNG · up to 10 MB"
         ],
         [
-          "api",
-          "api",
-          710,
-          165,
-          "API Gateway",
-          "JWT + IAM routes"
+          "Access token",
+          "30 minutes"
         ],
         [
-          "apiworker",
-          "lambda",
-          1045,
-          165,
-          "API Lambda",
-          "Presign / owner checks"
-        ],
-        [
-          "ddb",
-          "ddb",
-          1380,
-          165,
-          "DynamoDB",
-          "Metadata + owner index"
-        ],
-        [
-          "cloudfront",
-          "cloudfront",
-          40,
-          375,
-          "CloudFront",
-          "HTTPS edge / OAC"
-        ],
-        [
-          "site",
-          "s3",
-          375,
-          375,
-          "S3 portal bucket",
-          "Private static assets"
-        ],
-        [
-          "input",
-          "s3",
-          1045,
-          375,
-          "S3 input bucket",
-          "Versioned incoming/"
-        ],
-        [
-          "guard",
-          "guard",
-          1380,
-          375,
-          "GuardDuty",
-          "Scan + result tag"
-        ],
-        [
-          "worker",
-          "lambda",
-          40,
-          585,
-          "Worker Lambda",
-          "Gate / validate / extract"
-        ],
-        [
-          "sfn",
-          "sfn",
-          375,
-          585,
-          "Step Functions",
-          "Standard workflow"
-        ],
-        [
-          "dispatch",
-          "lambda",
-          710,
-          585,
-          "Dispatcher Lambda",
-          "Starts execution"
-        ],
-        [
-          "intake",
-          "sqs",
-          1045,
-          585,
-          "SQS intake",
-          "90s visibility / 5 receives"
-        ],
-        [
-          "dlq",
-          "sqs",
-          1380,
-          585,
-          "SQS DLQ",
-          "Failed intake events"
-        ],
-        [
-          "textract",
-          "textract",
-          40,
-          795,
-          "Amazon Textract",
-          "Async text detection"
-        ],
-        [
-          "output",
-          "s3",
-          375,
-          795,
-          "S3 output bucket",
-          "Private TXT / JSON"
-        ],
-        [
-          "cw",
-          "cw",
-          1045,
-          795,
-          "CloudWatch",
-          "Logs / metrics / alarms"
-        ],
-        [
-          "sns",
-          "sns",
-          1380,
-          795,
-          "SNS alerts",
-          "Security / failure emails"
+          "Upload method",
+          "Direct presigned S3 POST"
         ]
       ],
-      [
+      "how": [
+        "Load the branded portal from CloudFront and authenticate using Cognito hosted sign-in.",
+        "Send the access token to API Gateway to create a document submission.",
+        "Upload the file directly to S3 using the returned presigned POST.",
+        "Check the document status. Download results only when processing is completed and the document belongs to the signed-in employee."
+      ],
+      "security": "A browser is untrusted: the server verifies the token and checks ownership independently. A user cannot authorize access simply by modifying the page or a request."
+    },
+    "cloudfront": {
+      "title": "Amazon CloudFront",
+      "category": "Global delivery",
+      "icon": "cloudfront",
+      "docs": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+      "overview": "Amazon CloudFront is a content delivery network (CDN). It delivers content from a distributed network of edge locations and can cache repeated requests near users. It supports HTTPS, different types of origins, and access controls that let a website use private origin storage instead of exposing the storage directly.",
+      "purpose": "Publish the DocFlow employee portal at one HTTPS address while keeping its static S3 origin private. CloudFront serves the user interface, not the employee document-processing API.",
+      "config": [
         [
-          "M280 218 H375",
-          "sign in",
-          328,
-          202,
-          false
+          "Origin",
+          "Private S3 regional endpoint"
         ],
         [
-          "M615 218 H710",
-          "JWT",
-          663,
-          202,
-          false
+          "Origin access",
+          "Origin Access Control (OAC)"
         ],
         [
-          "M950 218 H1045",
-          "invoke",
-          997,
-          202,
-          false
+          "Default root",
+          "index.html"
         ],
         [
-          "M1285 218 H1380",
-          "state",
-          1332,
-          202,
-          false
+          "Viewer protocol",
+          "HTTPS"
         ],
         [
-          "M160 272 V375",
-          "UI",
-          190,
-          326,
-          false
-        ],
-        [
-          "M280 428 H375",
-          "OAC",
-          328,
-          413,
-          false
-        ],
-        [
-          "M1165 272 V375",
-          "presign / upload\u00b9",
-          1260,
-          326,
-          false
-        ],
-        [
-          "M1285 428 H1380",
-          "events\u00b2",
-          1332,
-          412,
-          false
-        ],
-        [
-          "M1165 482 V585",
-          "S3 event",
-          1210,
-          536,
-          false
-        ],
-        [
-          "M1045 638 H950",
-          "poll",
-          997,
-          622,
-          false
-        ],
-        [
-          "M710 638 H615",
-          "start",
-          663,
-          622,
-          false
-        ],
-        [
-          "M375 638 H280",
-          "invoke",
-          328,
-          622,
-          false
-        ],
-        [
-          "M1285 638 H1380",
-          "retry limit",
-          1332,
-          622,
-          false
-        ],
-        [
-          "M160 692 V795",
-          "clean only",
-          220,
-          745,
-          false
-        ],
-        [
-          "M280 848 H375",
-          "results\u00b3",
-          328,
-          832,
-          false
-        ],
-        [
-          "M1165 692 V795",
-          "metrics",
-          1210,
-          745,
-          true
-        ],
-        [
-          "M1285 848 H1380",
-          "alarm",
-          1332,
-          832,
-          false
-        ],
-        [
-          "M1500 482 V520 H160 V585",
-          "exact-version scan tag gate",
-          800,
-          509,
-          true
+          "Scope",
+          "Global distribution"
         ]
       ],
-      "\u00b9 Direct browser-to-S3 upload via presigned POST. \u00b2 GuardDuty receives S3 events via EventBridge. \u00b3 Worker writes results and updates DynamoDB."
-    ],
-    "processing": [
-      "Document processing | Clean-only workflow",
-      "Readable path from private input to malware scan, validation, extraction and outputs",
-      1330,
-      778,
-      [
+      "how": [
+        "The employee requests the portal URL.",
+        "CloudFront delivers the available cached assets or requests them from the private S3 origin.",
+        "The loaded application makes separate requests to Cognito and API Gateway."
+      ],
+      "security": "Origin Access Control signs requests to the bucket. Its policy limits origin access to the intended distribution; employee identity and document permissions are enforced separately."
+    },
+    "site": {
+      "title": "Amazon S3 · Portal",
+      "category": "Static storage",
+      "icon": "s3",
+      "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "overview": "Amazon S3 is managed object storage. Files are stored as objects identified by keys within a bucket, rather than as a conventional web server filesystem. S3 can store HTML, JavaScript, stylesheets and images; when paired with CloudFront, those assets can be delivered from a private origin.",
+      "purpose": "Store the portal front-end assets separately from business documents and extraction results, eliminating the need to maintain a dedicated website server.",
+      "config": [
         [
-          "employee",
-          "employee",
-          40,
-          165,
-          "Employee browser",
-          "Upload via presigned POST"
+          "Contents",
+          "HTML, CSS, JavaScript, branding"
         ],
         [
-          "input",
-          "s3",
-          375,
-          165,
-          "S3 input bucket",
-          "Private incoming/"
+          "Public access",
+          "Blocked"
         ],
         [
-          "eb",
-          "eb",
-          710,
-          165,
-          "EventBridge",
-          "Object-created events"
+          "Encryption",
+          "SSE-S3 (AES-256)"
         ],
         [
-          "guard",
-          "guard",
-          1045,
-          165,
-          "GuardDuty",
-          "Scan and apply tag"
-        ],
-        [
-          "intake",
-          "sqs",
-          375,
-          375,
-          "SQS intake",
-          "Durable S3 events"
-        ],
-        [
-          "dispatch",
-          "lambda",
-          710,
-          375,
-          "Dispatcher Lambda",
-          "Starts workflow"
-        ],
-        [
-          "sfn",
-          "sfn",
-          1045,
-          375,
-          "Step Functions",
-          "Wait / retry / gate"
-        ],
-        [
-          "worker",
-          "lambda",
-          1045,
-          585,
-          "Worker Lambda",
-          "Validate clean object"
-        ],
-        [
-          "textract",
-          "textract",
-          710,
-          585,
-          "Amazon Textract",
-          "Async OCR"
-        ],
-        [
-          "output",
-          "s3",
-          375,
-          585,
-          "S3 output",
-          "TXT + JSON"
-        ],
-        [
-          "ddb",
-          "ddb",
-          40,
-          585,
-          "DynamoDB",
-          "Terminal status"
+          "Authorized origin",
+          "CloudFront OAC"
         ]
       ],
-      [
+      "how": [
+        "The deployment publishes the portal files to the bucket.",
+        "CloudFront retrieves objects through its signed origin requests.",
+        "The browser executes the static application. Document uploads and processing use other services."
+      ],
+      "security": "This is a private S3 REST origin, not public S3 website hosting. No employee documents are stored in the portal bucket."
+    },
+    "cognito": {
+      "title": "Amazon Cognito",
+      "category": "Identity",
+      "icon": "cognito",
+      "docs": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+      "overview": "Amazon Cognito provides managed authentication and identity for web and mobile applications. A user pool stores application users and supports sign-in, password policies and standards-based tokens. Applications can use those tokens to prove a user’s identity to an API without directly handling AWS IAM credentials.",
+      "purpose": "Give DocFlow employees individual sign-in accounts and a stable identity that the backend can use to isolate their documents.",
+      "config": [
         [
-          "M280 218 H375",
-          "POST",
-          328,
-          202,
-          false
+          "Onboarding",
+          "Administrator-created users"
         ],
         [
-          "M615 218 H710",
-          "event",
-          662,
-          202,
-          false
+          "Sign-in flow",
+          "OAuth authorization code + PKCE S256"
         ],
         [
-          "M950 218 H1045",
-          "scan",
-          997,
-          202,
-          false
+          "Access token",
+          "30 minutes"
         ],
         [
-          "M495 272 V375",
-          "event",
-          538,
-          326,
-          false
+          "Password policy",
+          "12+ characters, complexity"
         ],
         [
-          "M615 428 H710",
-          "poll",
-          663,
-          412,
-          false
-        ],
-        [
-          "M950 428 H1045",
-          "start",
-          997,
-          412,
-          false
-        ],
-        [
-          "M1165 272 V375",
-          "scan result tag",
-          1250,
-          326,
-          true
-        ],
-        [
-          "M1165 482 V585",
-          "clean only",
-          1230,
-          536,
-          false
-        ],
-        [
-          "M1045 638 H950",
-          "submit / poll",
-          997,
-          622,
-          false
-        ],
-        [
-          "M710 638 H615",
-          "text\u00b9",
-          663,
-          622,
-          false
-        ],
-        [
-          "M375 638 H280",
-          "status\u00b9",
-          328,
-          622,
-          false
+          "API scope",
+          "docflow/documents"
         ]
       ],
-      "\u00b9 Worker collects Textract results, writes TXT/JSON, and updates DynamoDB. Non-clean, missing or timed-out scan results fail closed."
-    ],
-    "security": [
-      "Security | Employee identity and storage access",
-      "Separate employee JWT and operator IAM trust boundaries; private S3 storage",
-      1330,
-      778,
-      [
+      "how": [
+        "The browser redirects the employee to Cognito hosted sign-in.",
+        "Cognito authenticates the employee and returns an authorization code.",
+        "The browser exchanges the code using PKCE and receives an access token.",
+        "API Gateway validates the token on employee routes; the backend uses its subject identifier for ownership checks."
+      ],
+      "security": "The public browser client has no embedded client secret. PKCE protects the code exchange, and first-time users must replace their temporary password."
+    },
+    "api": {
+      "title": "Amazon API Gateway",
+      "category": "API entry",
+      "icon": "api",
+      "docs": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api.html",
+      "overview": "Amazon API Gateway provides a managed entry point for application APIs. It accepts HTTP requests, applies configured authorization rules, and routes requests to a backend such as AWS Lambda. An HTTP API is useful when an application needs straightforward request routing and authentication without operating a dedicated API server.",
+      "purpose": "Expose document submission, status, listing and retrieval actions through one API while keeping employee and operator authorization separate.",
+      "config": [
         [
-          "employee",
-          "employee",
-          40,
-          165,
-          "Employee browser",
-          "Own documents only"
+          "API type",
+          "HTTP API"
         ],
         [
-          "cloudfront",
-          "cloudfront",
-          375,
-          165,
-          "CloudFront",
-          "HTTPS + OAC"
+          "Employee routes",
+          "JWT authorizer + dedicated scope"
         ],
         [
-          "site",
-          "s3",
-          710,
-          165,
-          "S3 site",
-          "Private origin"
+          "Operator routes",
+          "IAM / SigV4"
         ],
         [
-          "cognito",
-          "cognito",
-          40,
-          375,
-          "Cognito",
-          "PKCE S256 / 30m token"
+          "Backend integration",
+          "API Lambda"
+        ]
+      ],
+      "how": [
+        "An employee sends a request bearing a Cognito access token. An approved operator instead signs the operator request with IAM credentials.",
+        "API Gateway applies the authorization rules for the requested route.",
+        "Accepted requests reach API Lambda, which validates input and checks document ownership."
+      ],
+      "security": "A valid token provides access to the API, not automatic access to every document. Per-document authorization remains a backend responsibility."
+    },
+    "apiworker": {
+      "title": "AWS Lambda · API",
+      "category": "Serverless API logic",
+      "icon": "lambda",
+      "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "overview": "AWS Lambda runs application code on demand without a dedicated server. It can be called synchronously by API Gateway, return an HTTP response and communicate with other AWS services using its execution role. Separating request handling from long-running processing lets a web application respond quickly instead of holding a connection open until a background job finishes.",
+      "purpose": "Handle document submissions, owner-authorized queries and temporary upload or retrieval permissions; leave extraction to the asynchronous pipeline.",
+      "config": [
+        [
+          "Runtime",
+          "Python 3.12"
         ],
         [
-          "api",
-          "api",
-          375,
-          375,
-          "API Gateway",
-          "JWT scope enforcement"
+          "Execution limits",
+          "15s · 256 MB"
         ],
         [
-          "apiworker",
-          "lambda",
-          710,
-          375,
-          "API Lambda",
-          "Owner checks / presign"
+          "Upload limit",
+          "10 MB · 300s presigned POST"
         ],
         [
-          "ddb",
-          "ddb",
-          1045,
-          375,
-          "DynamoDB",
+          "Metadata",
+          "DynamoDB + owner index"
+        ],
+        [
+          "Retrieval",
+          "Short-lived authorized URLs"
+        ]
+      ],
+      "how": [
+        "Validate the content type and size, and create a pending document record in DynamoDB.",
+        "Return a presigned S3 POST so the browser uploads bytes without passing them through Lambda.",
+        "For later requests, verify the employee owns the document, then return its state or the authorized download link."
+      ],
+      "security": "The backend derives the owner from the verified identity instead of trusting a supplied owner field. A clean, completed record is required for result retrieval; presigned URLs are temporary bearer permissions."
+    },
+    "ddb": {
+      "title": "Amazon DynamoDB",
+      "category": "Document metadata",
+      "icon": "dynamodb",
+      "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "overview": "Amazon DynamoDB is a fully managed NoSQL database for key-value and document-style records. It supports queries using primary keys and secondary indexes, so an application can retrieve data efficiently by the access patterns it actually needs. On-demand capacity is well suited to workloads that receive requests at varying rates.",
+      "purpose": "Maintain the document lifecycle and each employee’s document list without putting uploaded files or extracted text into the database.",
+      "config": [
+        [
+          "Capacity mode",
+          "On-demand"
+        ],
+        [
+          "Partition key",
+          "documentId"
+        ],
+        [
+          "Owner index",
           "OwnerCreatedIndex"
         ],
         [
-          "iam",
-          "iam",
-          40,
-          585,
-          "IAM operator",
-          "Separate signed routes"
+          "Index keys",
+          "owner / createdAt"
         ],
         [
-          "input",
-          "s3",
-          710,
-          585,
-          "S3 input",
-          "Clean-tag reads only"
-        ],
-        [
-          "guard",
-          "guard",
-          1045,
-          585,
-          "GuardDuty",
-          "Only scanner sets tag"
-        ],
-        [
-          "output",
-          "s3",
-          375,
-          585,
-          "S3 output",
-          "Private authorized results"
+          "State",
+          "Status, scan result, attempt, output references"
         ]
       ],
-      [
+      "how": [
+        "The API creates a PENDING_UPLOAD item with the document owner.",
+        "Worker Lambda updates scan, processing and terminal state.",
+        "The portal reads the owner index for its dashboard; a request for a specific item is checked against its stored owner."
+      ],
+      "security": "The owner index supports efficient lists, but it is not an authorization boundary by itself. The API separately verifies ownership of every requested employee record."
+    },
+    "input": {
+      "title": "Amazon S3 · Input",
+      "category": "Private document storage",
+      "icon": "s3",
+      "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "overview": "Amazon S3 provides durable object storage with support for version identifiers, metadata, object tags, encryption and event notifications. Versioning lets an application distinguish different uploaded versions of a key. Events can initiate downstream work, while tags and bucket policies can help restrict how an object is used.",
+      "purpose": "Receive files directly from employees and establish a storage boundary where newly uploaded documents stay unreadable to the application until screening succeeds.",
+      "config": [
         [
-          "M280 218 H375",
-          "HTTPS",
-          328,
-          202,
-          false
+          "Upload location",
+          "incoming/<documentId>/…"
         ],
         [
-          "M615 218 H710",
-          "OAC",
-          663,
-          202,
-          false
+          "Versioning",
+          "Enabled"
         ],
         [
-          "M160 272 V375",
-          "login",
-          195,
-          326,
-          false
+          "Encryption",
+          "SSE-S3 (AES-256)"
         ],
         [
-          "M280 428 H375",
-          "JWT",
-          328,
-          412,
-          false
+          "Event destinations",
+          "SQS and EventBridge"
         ],
         [
-          "M615 428 H710",
-          "invoke",
-          663,
-          412,
-          false
-        ],
-        [
-          "M950 428 H1045",
-          "owner",
-          997,
-          412,
-          false
-        ],
-        [
-          "M280 638 H330 V482 H375",
-          "SigV4",
-          305,
-          552,
-          false
-        ],
-        [
-          "M830 482 V585",
-          "presign",
-          884,
-          536,
-          false
-        ],
-        [
-          "M950 638 H1045",
-          "scan",
-          997,
-          622,
-          false
-        ],
-        [
-          "M710 428 H665 V540 H495 V585",
-          "results",
-          585,
-          528,
-          false
+          "Allowed application read",
+          "NO_THREATS_FOUND"
         ]
       ],
-      "API derives owner from Cognito sub; the list and detail/results/source endpoints enforce ownership. Blocked objects denied access."
-    ],
-    "reliability": [
-      "Reliability | Failure recovery and alerts",
-      "Distinguish source-queue redrive from application retry and dedicated incident notifications",
-      1330,
-      778,
-      [
+      "how": [
+        "The browser posts the file directly to the private bucket using a presigned upload.",
+        "S3 sends the intake notification to SQS and exposes the upload event used by GuardDuty through EventBridge.",
+        "GuardDuty scans the new version and applies the scan-result tag.",
+        "Worker Lambda checks that exact version’s tag before validating or extracting the file; non-clean versions remain blocked."
+      ],
+      "security": "Bucket policy denies application reads of non-clean or untagged objects, with scoped scanner exceptions. The threat stays isolated in private input storage; there is no separate quarantine bucket."
+    },
+    "guard": {
+      "title": "Amazon GuardDuty",
+      "category": "Malware protection",
+      "icon": "guard",
+      "docs": "https://docs.aws.amazon.com/guardduty/latest/ug/gdu-malware-protection-s3.html",
+      "overview": "Amazon GuardDuty helps detect potential security threats in AWS environments. Its Malware Protection for S3 feature automatically scans new objects or object versions in selected buckets and prefixes. The capability can be enabled independently of the broader GuardDuty detector, and can apply a result tag to scanned objects.",
+      "purpose": "Make malware screening a mandatory stage before document content can reach validation and text extraction, without operating our own antivirus servers.",
+      "config": [
         [
-          "input",
-          "s3",
-          40,
-          165,
-          "S3 input",
-          "Object event"
+          "Feature",
+          "Standalone Malware Protection for S3"
         ],
         [
-          "intake",
-          "sqs",
-          375,
-          165,
-          "SQS intake",
-          "90s visibility"
+          "Protected scope",
+          "Input bucket / incoming/"
         ],
         [
-          "dispatch",
-          "lambda",
-          710,
-          165,
-          "Dispatcher Lambda",
-          "Fault injection switch"
+          "Result tag",
+          "GuardDutyMalwareScanStatus"
         ],
         [
-          "sfn",
-          "sfn",
-          1045,
-          165,
-          "Step Functions",
-          "Retries / execution state"
+          "Clean result",
+          "NO_THREATS_FOUND"
         ],
         [
-          "dlq",
-          "sqs",
-          375,
-          375,
-          "SQS DLQ",
-          "After receive threshold"
-        ],
-        [
-          "worker",
-          "lambda",
-          1045,
-          375,
-          "Worker Lambda",
-          "Workflow fault switch"
-        ],
-        [
-          "cw",
-          "cw",
-          710,
-          585,
-          "CloudWatch",
-          "4 alarms + logs"
-        ],
-        [
-          "sns",
-          "sns",
-          1045,
-          585,
-          "SNS alerts",
-          "Email notifications"
-        ],
-        [
-          "cfn",
-          "cfn",
-          40,
-          375,
-          "CloudFormation",
-          "Reset flags before redrive"
-        ],
-        [
-          "ddb",
-          "ddb",
-          375,
-          585,
-          "DynamoDB",
-          "Retryable / attempt status"
+          "Threat result",
+          "THREATS_FOUND"
         ]
       ],
-      [
+      "how": [
+        "An S3 upload event reaches the managed GuardDuty scan path via EventBridge.",
+        "The service scans the uploaded object version and records the result in its tag.",
+        "Worker Lambda waits for a clean result. A threat, unsupported, unsuccessful or timed-out scan cannot advance to Textract.",
+        "For a detected threat, the application records MalwareDetected and sends an SNS security notification."
+      ],
+      "security": "The exact-version check is reinforced by the bucket’s tag-based read policy. Untagged or non-clean versions are denied. Malware screening is a risk-reduction control, not proof that all possible threats have been eliminated."
+    },
+    "eb": {
+      "title": "Amazon EventBridge",
+      "category": "Event routing",
+      "icon": "eb",
+      "docs": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+      "overview": "Amazon EventBridge routes events between applications and AWS services. Producers emit events, and rules can match those events and send them to the appropriate destinations. This makes it possible to start multiple independent actions from the same underlying change without coupling them to one application server.",
+      "purpose": "Provide the S3 object-created event path used by GuardDuty Malware Protection for S3; the application’s intake queue receives a separate direct S3 notification.",
+      "config": [
         [
-          "M280 218 H375",
-          "event",
-          328,
-          202,
-          false
+          "Event source",
+          "Amazon S3"
         ],
         [
-          "M615 218 H710",
-          "receive",
-          663,
-          202,
-          false
+          "Event type",
+          "Object Created"
         ],
         [
-          "M950 218 H1045",
-          "start",
-          997,
-          202,
-          false
+          "Consumer",
+          "GuardDuty-managed event path"
         ],
         [
-          "M495 272 V375",
-          "max receives",
-          580,
-          326,
-          false
-        ],
-        [
-          "M375 440 H325 V310 H375 V272",
-          "redrive",
-          284,
-          320,
-          true
-        ],
-        [
-          "M280 428 H375",
-          "repair first",
-          328,
-          412,
-          false
-        ],
-        [
-          "M1165 272 V375",
-          "invoke",
-          1215,
-          326,
-          false
-        ],
-        [
-          "M1165 482 V515 H830 V585",
-          "failure metrics",
-          1000,
-          505,
-          true
-        ],
-        [
-          "M615 428 H830 V585",
-          "DLQ metric",
-          723,
-          419,
-          true
-        ],
-        [
-          "M950 638 H1045",
-          "alarm",
-          997,
-          622,
-          false
-        ],
-        [
-          "M1045 428 H992 V550 H495 V585",
-          "persist failure",
-          760,
-          540,
-          false
-        ],
-        [
-          "M615 638 H710",
-          "status",
-          663,
-          622,
-          true
+          "Separate intake",
+          "Direct S3 event to SQS"
         ]
       ],
-      "Redrive only after repairing dispatcher fault. Application retry creates a new attempt only for retryable workflow failures."
-    ]
+      "how": [
+        "A new object is uploaded to the input bucket.",
+        "S3 sends an object-created event on the EventBridge path used by GuardDuty.",
+        "The managed protection service starts the scan. Independently, the SQS notification initiates the document workflow.",
+        "The workflow waits for a valid result tag instead of treating event delivery as proof that a document is clean."
+      ],
+      "security": null
+    },
+    "intake": {
+      "title": "Amazon SQS · Intake",
+      "category": "Event queue",
+      "icon": "sqs",
+      "docs": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+      "overview": "Amazon Simple Queue Service (Amazon SQS) is a managed message queue. It buffers work between producers and consumers, letting the two operate at different speeds. Receiving a message makes it temporarily invisible to other consumers; if the consumer fails before successful completion, the message can become available again.",
+      "purpose": "Decouple S3 uploads from workflow initiation and retain intake messages long enough to recover from dispatcher failures.",
+      "config": [
+        [
+          "Queue type",
+          "Standard"
+        ],
+        [
+          "Visibility timeout",
+          "90 seconds"
+        ],
+        [
+          "Message retention",
+          "4 days"
+        ],
+        [
+          "Redrive threshold",
+          "5 receives"
+        ],
+        [
+          "Consumer",
+          "Dispatcher Lambda"
+        ]
+      ],
+      "how": [
+        "S3 places the upload notification in the intake queue.",
+        "The Lambda event source mapping invokes Dispatcher Lambda with the message.",
+        "A successful dispatch starts the Step Functions workflow. Failed messages become eligible for another receive.",
+        "After the configured receive threshold, SQS moves a repeatedly failing message to the dead-letter queue."
+      ],
+      "security": "The queue accepts input notifications from the intended S3 bucket; a queued message cannot bypass malware screening."
+    },
+    "dispatch": {
+      "title": "AWS Lambda · Dispatcher",
+      "category": "Event consumer",
+      "icon": "lambda",
+      "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "overview": "AWS Lambda can consume messages from a queue through an event source mapping. The mapping polls Amazon SQS and invokes the function as work becomes available. This gives asynchronous systems a small event-driven entry point that can retry intake independently of the longer business process it starts.",
+      "purpose": "Transform an S3 object-created notification into an individual Step Functions execution while keeping queue intake separate from document extraction.",
+      "config": [
+        [
+          "Trigger",
+          "SQS intake event source mapping"
+        ],
+        [
+          "Runtime",
+          "Python 3.12"
+        ],
+        [
+          "Execution limits",
+          "15s · 256 MB"
+        ],
+        [
+          "Action",
+          "Start Step Functions execution"
+        ]
+      ],
+      "how": [
+        "Receive and parse the object event from SQS.",
+        "Identify the document and start its workflow execution; duplicate intake is handled by the application.",
+        "If the dispatcher cannot start the workflow, the message is retried through SQS and may move to the dead-letter queue.",
+        "After fixing the dispatcher, redrive the original message rather than creating a new document attempt."
+      ],
+      "security": null
+    },
+    "sfn": {
+      "title": "AWS Step Functions",
+      "category": "Workflow orchestration",
+      "icon": "sfn",
+      "docs": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+      "overview": "AWS Step Functions coordinates services through workflows called state machines. Each state represents a task, decision, wait or other control step, and an execution tracks the progress of an individual workflow. It can implement conditional branching, timed waits and retries without keeping one Lambda function running throughout a long process.",
+      "purpose": "Manage the complete DocFlow processing lifecycle, enforcing security screening and validation before starting text extraction and coordinating the recording of success or failure.",
+      "config": [
+        [
+          "Workflow type",
+          "Standard"
+        ],
+        [
+          "Execution timeout",
+          "20 minutes"
+        ],
+        [
+          "Trigger",
+          "Dispatcher Lambda"
+        ],
+        [
+          "Task execution",
+          "Worker Lambda"
+        ],
+        [
+          "Scan recheck",
+          "10 seconds while pending"
+        ]
+      ],
+      "how": [
+        "Dispatcher Lambda starts the workflow for the uploaded document.",
+        "Ask Worker Lambda to check the exact object version’s scan tag; wait and recheck while the result is pending.",
+        "For a clean document, coordinate validation, start Amazon Textract, and poll its asynchronous job.",
+        "Finalize outputs and DynamoDB state on success. Stop on malware or invalid input; record the failure and send the appropriate alert.",
+        "Retry configured transient task errors. A permitted application retry starts a separate document attempt, while malware and invalid-input failures are not retryable."
+      ],
+      "security": "The workflow enforces the order of operations; the worker and S3 policy also enforce the exact-version clean-result requirement independently."
+    },
+    "worker": {
+      "title": "AWS Lambda · Worker",
+      "category": "Document processor",
+      "icon": "lambda",
+      "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "overview": "AWS Lambda runs bounded units of processing in response to a trigger. A state machine can invoke the same function with different actions across several states, enabling separate checks, API calls and finalization steps. This pattern works well for asynchronous jobs that require time between requests instead of a continuously running server.",
+      "purpose": "Implement security checking, document validation, text extraction requests, result persistence and application-level failure recording for the pipeline.",
+      "config": [
+        [
+          "Invoker",
+          "Step Functions"
+        ],
+        [
+          "Runtime",
+          "Python 3.12"
+        ],
+        [
+          "Execution limits",
+          "90s · 512 MB"
+        ],
+        [
+          "Extraction",
+          "Textract asynchronous text detection"
+        ],
+        [
+          "Results",
+          "S3 TXT / JSON and DynamoDB metadata"
+        ]
+      ],
+      "how": [
+        "Read the GuardDuty tag for the exact S3 version and return its status to the workflow.",
+        "Verify the clean document is supported and valid; start the asynchronous Textract job.",
+        "Poll the job when the workflow requests it, collect text and page results, then write the output files and completion state.",
+        "When a document fails, persist the reason and send the appropriate SNS alert. Only explicitly retryable failures can receive a new attempt."
+      ],
+      "security": "Worker permissions are limited to the intended resources and operations. Reading or extracting unscanned or non-clean content is blocked; clean files still require format validation."
+    },
+    "textract": {
+      "title": "Amazon Textract",
+      "category": "Text extraction",
+      "icon": "textract",
+      "docs": "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+      "overview": "Amazon Textract is a managed document analysis service that can extract printed text, handwriting, and other structured document information. Its optical character recognition (OCR) and asynchronous APIs let applications work with scanned images or multi-page PDFs without building their own recognition engine. DocFlow uses text detection rather than form or table analysis.",
+      "purpose": "Convert validated, clean business documents into text that employees can read, search and download.",
+      "config": [
+        [
+          "API",
+          "StartDocumentTextDetection"
+        ],
+        [
+          "Result API",
+          "GetDocumentTextDetection"
+        ],
+        [
+          "Processing",
+          "Asynchronous"
+        ],
+        [
+          "Input",
+          "Clean validated PDF, JPEG, PNG"
+        ],
+        [
+          "Output",
+          "Detected lines and page information"
+        ]
+      ],
+      "how": [
+        "Worker Lambda submits the clean S3 object version for text detection.",
+        "Step Functions coordinates polling until the job reaches a terminal state.",
+        "The worker gathers the text and page information and writes the JSON and plain-text output to S3.",
+        "If the job fails or times out, the workflow records a failure rather than publishing an incomplete extraction as successful."
+      ],
+      "security": null
+    },
+    "output": {
+      "title": "Amazon S3 · Output",
+      "category": "Private result storage",
+      "icon": "s3",
+      "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "overview": "Amazon S3 can store generated application artifacts independently of their input objects. Each artifact can be addressed by an object key and protected by encryption and access policies. An application can grant limited-time retrieval of specific objects through presigned URLs without making the bucket publicly accessible.",
+      "purpose": "Separate reusable extraction results from the original documents and provide authorized downloads only after processing succeeds.",
+      "config": [
+        [
+          "Artifacts",
+          "TXT and JSON"
+        ],
+        [
+          "Writer",
+          "Worker Lambda"
+        ],
+        [
+          "Public access",
+          "Blocked"
+        ],
+        [
+          "Encryption",
+          "SSE-S3 (AES-256)"
+        ],
+        [
+          "Retrieval",
+          "Owner-authorized temporary URL"
+        ]
+      ],
+      "how": [
+        "Worker Lambda writes the extracted text and JSON to the output bucket.",
+        "DynamoDB records completion and output references.",
+        "The portal requests the results through API Lambda; after verifying ownership and completed clean status, the backend provides limited-time access."
+      ],
+      "security": "Failed or blocked documents are not eligible for extraction downloads. The output bucket also stages deployment templates; neither use requires public object access."
+    },
+    "dlq": {
+      "title": "Amazon SQS · Dead-letter queue",
+      "category": "Intake recovery",
+      "icon": "sqs",
+      "docs": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+      "overview": "A dead-letter queue (DLQ) is an Amazon SQS queue used to isolate messages that a source queue repeatedly cannot deliver successfully to a working consumer. Keeping failed messages separate makes investigation possible without indefinitely disrupting normal intake. Redrive can return selected messages to the source queue after the root cause is corrected.",
+      "purpose": "Retain failed DocFlow intake events so an operator can diagnose dispatcher faults, receive alerts and recover the original event without losing the submission.",
+      "config": [
+        [
+          "Source",
+          "SQS intake"
+        ],
+        [
+          "Receive threshold",
+          "5"
+        ],
+        [
+          "Retention",
+          "14 days"
+        ],
+        [
+          "Encryption",
+          "SQS-managed SSE"
+        ],
+        [
+          "Recovery",
+          "Operator-controlled redrive"
+        ]
+      ],
+      "how": [
+        "The intake message is received repeatedly without successful dispatch.",
+        "SQS moves it into the dead-letter queue after the receive threshold.",
+        "CloudWatch detects a visible dead-letter message and SNS can notify the operator.",
+        "After the dispatcher problem is repaired, redrive returns the original message to intake. This is different from retrying a failed document workflow."
+      ],
+      "security": "Redrive is limited to the authorized source and operators. It is not a mechanism to override the malware or validation gate."
+    },
+    "cw": {
+      "title": "Amazon CloudWatch",
+      "category": "Monitoring",
+      "icon": "cloudwatch",
+      "docs": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+      "overview": "Amazon CloudWatch collects metrics and logs from AWS resources and applications. Metrics show how a system behaves over time, while logs give context about individual operations. Alarms evaluate configured metric thresholds and can notify operators when a condition changes, providing a way to detect faults without manually watching every resource.",
+      "purpose": "Monitor DocFlow processing, queue health and scan activity; notify operators when configured failure or delay thresholds are reached.",
+      "config": [
+        [
+          "Application log retention",
+          "7 days"
+        ],
+        [
+          "Workflow alarms",
+          "Failed and timed-out executions"
+        ],
+        [
+          "Queue alarms",
+          "Oldest-message age and DLQ visible"
+        ],
+        [
+          "Scan metric",
+          "CompletedScanCount"
+        ],
+        [
+          "Notification target",
+          "SNS"
+        ]
+      ],
+      "how": [
+        "Lambda functions publish logs; Step Functions, SQS and GuardDuty expose service metrics.",
+        "CloudWatch evaluates the workflow and queue alarms. Operators can inspect the scan metric and application logs to investigate events.",
+        "When an alarm changes to its configured alert state, the notification is published to SNS.",
+        "An operator combines the alarm with the document state and execution history to diagnose the problem."
+      ],
+      "security": null
+    },
+    "sns": {
+      "title": "Amazon SNS",
+      "category": "Notifications",
+      "icon": "sns",
+      "docs": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+      "overview": "Amazon Simple Notification Service (Amazon SNS) is a managed publish/subscribe messaging service. Publishers send a message to a topic, and SNS delivers it to configured subscribers such as email recipients, queues or functions. The publisher does not need to know each recipient, which separates application events from the alert delivery mechanism.",
+      "purpose": "Deliver DocFlow security and processing alerts, as well as broader CloudWatch alarm notifications, to the operator’s confirmed email subscription.",
+      "config": [
+        [
+          "Topic",
+          "DocFlow enterprise alerts"
+        ],
+        [
+          "Delivery",
+          "Confirmed email subscription"
+        ],
+        [
+          "Application event",
+          "document_failed"
+        ],
+        [
+          "Alert types",
+          "Malware / processing failure / metric alarm"
+        ]
+      ],
+      "how": [
+        "When the workflow records a document failure, Worker Lambda publishes the relevant application event to SNS.",
+        "CloudWatch independently publishes alarm-state notifications to the same topic.",
+        "SNS delivers messages to the confirmed subscriber, who can distinguish a specific document problem from an aggregate monitoring alarm."
+      ],
+      "security": "Notifications include document identifiers, scan status and failure metadata, not the uploaded document or extracted content."
+    },
+    "iam": {
+      "title": "AWS Identity and Access Management",
+      "category": "Operator and service permissions",
+      "icon": "iam",
+      "docs": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+      "overview": "AWS Identity and Access Management (IAM) controls which identities and services can perform actions on AWS resources. Policies define permitted or denied operations, and roles provide scoped permissions to trusted users or workloads. For an application running on AWS, roles are an alternative to embedding long-lived access keys in its code.",
+      "purpose": "Authorize approved operator requests and the service-to-service actions DocFlow needs, while keeping employee login independent through Cognito.",
+      "config": [
+        [
+          "Operator authentication",
+          "IAM / SigV4"
+        ],
+        [
+          "Employee authentication",
+          "Cognito JWT (not IAM users)"
+        ],
+        [
+          "Workload access",
+          "Scoped execution roles"
+        ],
+        [
+          "Scanner access",
+          "Restricted scanning and tagging rights"
+        ]
+      ],
+      "how": [
+        "Approved operators use IAM-signed requests to separately authorized API routes.",
+        "Lambda and Step Functions assume their configured service roles to perform the actions required for each task.",
+        "GuardDuty uses its scoped scanner permissions; bucket policies independently protect object reads and tags."
+      ],
+      "security": "Permissions are defined per resource and operation, with separate trust boundaries for operators, employees and application components. IAM does not grant employee ownership of a document."
+    },
+    "cfn": {
+      "title": "AWS CloudFormation",
+      "category": "Deployment and configuration",
+      "icon": "cfn",
+      "docs": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+      "overview": "AWS CloudFormation provisions and manages infrastructure from declarative templates. A template describes resources, settings and dependencies; a stack represents the managed deployment of those resources. Updating the template allows infrastructure changes to be reviewed, reproduced and applied as a group rather than manually configuring each service.",
+      "purpose": "Build the DocFlow foundation and progressively add malware screening and employee portal capabilities through updates to the same infrastructure stack.",
+      "config": [
+        [
+          "Stack",
+          "docflow-enterprise"
+        ],
+        [
+          "Region",
+          "us-east-1 · CloudFront global"
+        ],
+        [
+          "Template format",
+          "CloudFormation YAML"
+        ],
+        [
+          "Deployment phases",
+          "Foundation → scan gate → portal"
+        ],
+        [
+          "Controlled recovery options",
+          "Test-only fault flags"
+        ]
+      ],
+      "how": [
+        "Create the foundation stack with queues, functions, storage, API and workflow.",
+        "Update the stack to add GuardDuty malware protection and exact-version read restrictions.",
+        "Update the same stack again to add Cognito, CloudFront and the employee portal.",
+        "Manage configuration changes through the template; review stack events if an update fails, and reset controlled test fault settings before recovery."
+      ],
+      "security": "Access policies and roles are versioned with the infrastructure. The template does not contain employee credentials; recovery controls must not disable the security gate."
+    }
   },
-  "serviceDetails": {
+  "relationships": {
     "employee": [
-      "Employee browser",
-      "Signs in with a synthetic employee identity; submits PDF/JPEG/PNG and views own records."
+      "cloudfront",
+      "cognito",
+      "api",
+      "input"
     ],
     "cloudfront": [
-      "Amazon CloudFront",
-      "Global HTTPS edge for the portal. Origin Access Control signs requests to the private S3 origin."
-    ],
-    "site": [
-      "Amazon S3 \u2022 portal",
-      "Private site bucket containing static HTML, CSS, JavaScript and AITS branding. Not public S3 website hosting."
+      "site"
     ],
     "cognito": [
-      "Amazon Cognito",
-      "Admin-provisioned user pool, hosted sign-in, authorization code with PKCE S256; access token and dedicated scope."
+      "api"
     ],
     "api": [
-      "Amazon API Gateway",
-      "HTTP API; JWT portal routes and separate IAM-authenticated operator routes."
+      "apiworker",
+      "iam"
     ],
     "apiworker": [
-      "AWS Lambda \u2022 API",
-      "Validates requests, derives owner, creates metadata, issues presigned uploads and authorized result URLs."
+      "ddb",
+      "input",
+      "output",
+      "iam"
     ],
     "ddb": [
-      "Amazon DynamoDB",
-      "Document status, attempt, scan state, result metadata, and owner-created index."
+      "worker",
+      "apiworker"
     ],
     "input": [
-      "Amazon S3 \u2022 input",
-      "Private incoming/ bucket; versioned storage; scan-result tagging and tag-based read denial."
-    ],
-    "guard": [
-      "Amazon GuardDuty",
-      "Standalone Malware Protection for S3: scans new objects under incoming/, applies result tag."
+      "guard",
+      "eb",
+      "intake",
+      "worker"
     ],
     "eb": [
-      "Amazon EventBridge",
-      "S3 object-created events used by GuardDuty malware protection."
+      "guard"
+    ],
+    "guard": [
+      "worker",
+      "sfn",
+      "cw"
     ],
     "intake": [
-      "Amazon SQS \u2022 intake",
-      "Durable intake events. Visibility timeout 90 seconds, maxReceiveCount 5."
+      "dispatch",
+      "dlq",
+      "cw"
     ],
     "dispatch": [
-      "AWS Lambda \u2022 dispatcher",
-      "Consumes intake events and starts the workflow. Controlled fault switch tests SQS recovery."
+      "sfn",
+      "cw"
     ],
     "sfn": [
-      "AWS Step Functions",
-      "Standard state machine: wait for scan result, fail closed, validate and orchestrate Textract, finalize state."
+      "worker",
+      "cw",
+      "sns"
     ],
     "worker": [
-      "AWS Lambda \u2022 worker",
-      "Reads exact-version scan tag, validates clean input, submits/polls Textract, writes outputs and metadata."
-    ],
-    "textract": [
-      "Amazon Textract",
-      "Asynchronous text detection for valid, clean documents."
-    ],
-    "output": [
-      "Amazon S3 \u2022 output",
-      "Private result JSON/TXT and deployment template staging. Completed outputs accessible via authorized URLs."
+      "textract",
+      "output",
+      "ddb",
+      "input",
+      "guard",
+      "cw",
+      "sns"
     ],
     "dlq": [
-      "Amazon SQS \u2022 DLQ",
-      "Retains failed intake messages after receive threshold; operator redrive after repair."
+      "iam",
+      "cfn",
+      "cw"
     ],
     "cw": [
-      "Amazon CloudWatch",
-      "Metrics, alarms and seven-day application log retention; workflow failures, timeout, queue age, DLQ visible."
-    ],
-    "sns": [
-      "Amazon SNS",
-      "Application-specific failure/security notifications and aggregate CloudWatch alarm emails."
-    ],
-    "iam": [
-      "AWS IAM",
-      "Scoped execution roles and signed operator routes; distinct from employee JWT access."
+      "dispatch",
+      "sfn",
+      "worker",
+      "intake",
+      "dlq",
+      "guard",
+      "sns"
     ],
     "cfn": [
-      "AWS CloudFormation",
-      "Infrastructure as code; deploys and upgrades same stack; controlled flags configured via stack parameters."
+      "cloudfront",
+      "site",
+      "cognito",
+      "api",
+      "apiworker",
+      "ddb",
+      "input",
+      "guard",
+      "eb",
+      "intake",
+      "dispatch",
+      "sfn",
+      "worker",
+      "output",
+      "dlq",
+      "cw",
+      "sns",
+      "iam"
+    ],
+    "iam": [
+      "api",
+      "apiworker",
+      "worker",
+      "dispatch",
+      "guard",
+      "cfn"
     ]
+  },
+  "views": {
+    "overview": {
+      "nodes": [
+        {
+          "id": "overview-employee",
+          "key": "employee",
+          "x": 34,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cognito",
+          "key": "cognito",
+          "x": 348,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-api",
+          "key": "api",
+          "x": 662,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-apiworker",
+          "key": "apiworker",
+          "x": 976,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-ddb",
+          "key": "ddb",
+          "x": 1290,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cloudfront",
+          "key": "cloudfront",
+          "x": 34,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-site",
+          "key": "site",
+          "x": 348,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-input",
+          "key": "input",
+          "x": 976,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-guard",
+          "key": "guard",
+          "x": 1290,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-worker",
+          "key": "worker",
+          "x": 34,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-sfn",
+          "key": "sfn",
+          "x": 348,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-dispatch",
+          "key": "dispatch",
+          "x": 662,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-intake",
+          "key": "intake",
+          "x": 976,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-dlq",
+          "key": "dlq",
+          "x": 1290,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-textract",
+          "key": "textract",
+          "x": 34,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-output",
+          "key": "output",
+          "x": 348,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cfn",
+          "key": "cfn",
+          "x": 662,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cw",
+          "key": "cw",
+          "x": 976,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-sns",
+          "key": "sns",
+          "x": 1290,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        }
+      ],
+      "edges": [
+        {
+          "id": "overview-1",
+          "source": "overview-employee",
+          "target": "overview-cognito",
+          "type": "request",
+          "kind": "flow",
+          "d": "M310 107 H348",
+          "label": null,
+          "pos": null,
+          "description": "Employee signs in through Cognito hosted login"
+        },
+        {
+          "id": "overview-2",
+          "source": "overview-employee",
+          "target": "overview-api",
+          "type": "request",
+          "kind": "flow",
+          "d": "M270 58 V46 H800 V58",
+          "label": "JWT API requests",
+          "pos": [
+            550,
+            40
+          ],
+          "description": "Employee browser sends the access token to API Gateway"
+        },
+        {
+          "id": "overview-3",
+          "source": "overview-cognito",
+          "target": "overview-api",
+          "type": "security",
+          "kind": "policy",
+          "d": "M624 107 H662",
+          "label": null,
+          "pos": null,
+          "description": "API Gateway validates token issuer and audience/scope; not a token transfer from Cognito"
+        },
+        {
+          "id": "overview-4",
+          "source": "overview-api",
+          "target": "overview-apiworker",
+          "type": "request",
+          "kind": "flow",
+          "d": "M938 107 H976",
+          "label": null,
+          "pos": null,
+          "description": "Authorized HTTP API invokes Lambda"
+        },
+        {
+          "id": "overview-5",
+          "source": "overview-apiworker",
+          "target": "overview-ddb",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1252 107 H1290",
+          "label": null,
+          "pos": null,
+          "description": "API creates and queries metadata with ownership checks"
+        },
+        {
+          "id": "overview-6",
+          "source": "overview-employee",
+          "target": "overview-cloudfront",
+          "type": "request",
+          "kind": "flow",
+          "d": "M245 156 V235",
+          "label": null,
+          "pos": null,
+          "description": "Browser fetches HTTPS portal assets"
+        },
+        {
+          "id": "overview-7",
+          "source": "overview-cloudfront",
+          "target": "overview-site",
+          "type": "data",
+          "kind": "flow",
+          "d": "M310 284 H348",
+          "label": null,
+          "pos": null,
+          "description": "CloudFront OAC access to private S3 site"
+        },
+        {
+          "id": "overview-8",
+          "source": "overview-employee",
+          "target": "overview-input",
+          "type": "data",
+          "kind": "flow",
+          "d": "M281 156 V178 H1152 V235",
+          "label": "Direct presigned POST · file bytes",
+          "pos": [
+            750,
+            172
+          ],
+          "description": "Direct presigned POST · file bytes"
+        },
+        {
+          "id": "overview-9",
+          "source": "overview-input",
+          "target": "overview-guard",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1252 266 H1290",
+          "label": null,
+          "pos": null,
+          "description": "Object-created event path via EventBridge triggers malware protection"
+        },
+        {
+          "id": "overview-10",
+          "source": "overview-guard",
+          "target": "overview-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1290 307 H1252",
+          "label": null,
+          "pos": null,
+          "description": "GuardDuty applies exact-version scan result tag in input S3"
+        },
+        {
+          "id": "overview-11",
+          "source": "overview-input",
+          "target": "overview-intake",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1145 333 V412",
+          "label": null,
+          "pos": null,
+          "description": "S3 sends object-created notification directly to SQS intake"
+        },
+        {
+          "id": "overview-12",
+          "source": "overview-worker",
+          "target": "overview-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M270 412 V351 H1050 V333",
+          "label": "Check exact-version scan tag before read",
+          "pos": [
+            650,
+            345
+          ],
+          "description": "Check exact-version scan tag before read"
+        },
+        {
+          "id": "overview-13",
+          "source": "overview-intake",
+          "target": "overview-dispatch",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M976 461 H938",
+          "label": null,
+          "pos": null,
+          "description": "SQS event source mapping invokes Dispatcher Lambda"
+        },
+        {
+          "id": "overview-14",
+          "source": "overview-dispatch",
+          "target": "overview-sfn",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M662 461 H624",
+          "label": null,
+          "pos": null,
+          "description": "Dispatcher starts state machine"
+        },
+        {
+          "id": "overview-15",
+          "source": "overview-sfn",
+          "target": "overview-worker",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M348 461 H310",
+          "label": null,
+          "pos": null,
+          "description": "State machine invokes worker tasks for gate, validation, extraction and finalization"
+        },
+        {
+          "id": "overview-16",
+          "source": "overview-intake",
+          "target": "overview-dlq",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1252 461 H1290",
+          "label": null,
+          "pos": null,
+          "description": "Repeated intake failure moves message to DLQ"
+        },
+        {
+          "id": "overview-17",
+          "source": "overview-worker",
+          "target": "overview-textract",
+          "type": "data",
+          "kind": "flow",
+          "d": "M254 510 V589",
+          "label": null,
+          "pos": null,
+          "description": "Start and poll asynchronous Textract job for validated clean input"
+        },
+        {
+          "id": "overview-18",
+          "source": "overview-worker",
+          "target": "overview-output",
+          "type": "data",
+          "kind": "flow",
+          "d": "M282 510 V529 H485 V589",
+          "label": "Persist TXT / JSON",
+          "pos": [
+            415,
+            523
+          ],
+          "description": "Persist TXT / JSON"
+        },
+        {
+          "id": "overview-19",
+          "source": "overview-intake",
+          "target": "overview-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1138 510 V589",
+          "label": null,
+          "pos": null,
+          "description": "Queue metrics and alarms are evaluated in CloudWatch"
+        },
+        {
+          "id": "overview-20",
+          "source": "overview-cw",
+          "target": "overview-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1252 638 H1290",
+          "label": null,
+          "pos": null,
+          "description": "CloudWatch alarm state notification to SNS"
+        }
+      ]
+    },
+    "processing": {
+      "nodes": [
+        {
+          "id": "processing-employee",
+          "key": "employee",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-input",
+          "key": "input",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-eb",
+          "key": "eb",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-guard",
+          "key": "guard",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-dlq",
+          "key": "dlq",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-intake",
+          "key": "intake",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-dispatch",
+          "key": "dispatch",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-sfn",
+          "key": "sfn",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-ddb",
+          "key": "ddb",
+          "x": 34,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-output",
+          "key": "output",
+          "x": 430,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-textract",
+          "key": "textract",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "processing-worker",
+          "key": "worker",
+          "x": 1222,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "processing-1",
+          "source": "processing-employee",
+          "target": "processing-input",
+          "type": "data",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "Direct presigned POST to private input"
+        },
+        {
+          "id": "processing-2",
+          "source": "processing-input",
+          "target": "processing-eb",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "S3 object-created event"
+        },
+        {
+          "id": "processing-3",
+          "source": "processing-eb",
+          "target": "processing-guard",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1170 145 H1222",
+          "label": null,
+          "pos": null,
+          "description": "GuardDuty-managed object-created event path"
+        },
+        {
+          "id": "processing-4",
+          "source": "processing-guard",
+          "target": "processing-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1425 89 V69 H603 V89",
+          "label": "Apply exact-version scan result tag",
+          "pos": [
+            1000,
+            83
+          ],
+          "description": "Apply exact-version scan result tag"
+        },
+        {
+          "id": "processing-5",
+          "source": "processing-input",
+          "target": "processing-intake",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M601 201 V310",
+          "label": "S3 notification",
+          "pos": [
+            683,
+            256
+          ],
+          "description": "S3 notification"
+        },
+        {
+          "id": "processing-6",
+          "source": "processing-intake",
+          "target": "processing-dlq",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M430 366 H378",
+          "label": null,
+          "pos": null,
+          "description": "Receive limit reached before workflow start"
+        },
+        {
+          "id": "processing-7",
+          "source": "processing-intake",
+          "target": "processing-dispatch",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M774 366 H826",
+          "label": null,
+          "pos": null,
+          "description": "SQS event source mapping invokes dispatcher"
+        },
+        {
+          "id": "processing-8",
+          "source": "processing-dispatch",
+          "target": "processing-sfn",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1170 366 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Start Standard execution"
+        },
+        {
+          "id": "processing-9",
+          "source": "processing-sfn",
+          "target": "processing-worker",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1394 422 V531",
+          "label": "Scan gate / validate / extract",
+          "pos": [
+            1254,
+            478
+          ],
+          "description": "Scan gate / validate / extract"
+        },
+        {
+          "id": "processing-10",
+          "source": "processing-worker",
+          "target": "processing-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1566 587 H1588 V54 H480 V89",
+          "label": "Worker reads exact-version tag",
+          "pos": [
+            700,
+            48
+          ],
+          "description": "Worker reads exact-version tag"
+        },
+        {
+          "id": "processing-11",
+          "source": "processing-worker",
+          "target": "processing-textract",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1222 587 H1170",
+          "label": null,
+          "pos": null,
+          "description": "Worker starts and polls asynchronous detection; Textract returns text to worker"
+        },
+        {
+          "id": "processing-12",
+          "source": "processing-worker",
+          "target": "processing-output",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1420 643 V680 H604 V643",
+          "label": "Worker writes extracted text and JSON",
+          "pos": [
+            1030,
+            674
+          ],
+          "description": "Worker writes extracted text and JSON"
+        },
+        {
+          "id": "processing-13",
+          "source": "processing-worker",
+          "target": "processing-ddb",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1500 643 V711 H205 V643",
+          "label": "Worker persists scan, attempt and terminal status",
+          "pos": [
+            850,
+            705
+          ],
+          "description": "Worker persists scan, attempt and terminal status"
+        }
+      ]
+    },
+    "security": {
+      "nodes": [
+        {
+          "id": "security-employee",
+          "key": "employee",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-cloudfront",
+          "key": "cloudfront",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-site",
+          "key": "site",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-cognito",
+          "key": "cognito",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-iam",
+          "key": "iam",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-api",
+          "key": "api",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-apiworker",
+          "key": "apiworker",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-ddb",
+          "key": "ddb",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-output",
+          "key": "output",
+          "x": 430,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-input",
+          "key": "input",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "security-guard",
+          "key": "guard",
+          "x": 1222,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "security-1",
+          "source": "security-employee",
+          "target": "security-cloudfront",
+          "type": "request",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "HTTPS UI delivery"
+        },
+        {
+          "id": "security-2",
+          "source": "security-cloudfront",
+          "target": "security-site",
+          "type": "data",
+          "kind": "flow",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "OAC-signed S3 origin access"
+        },
+        {
+          "id": "security-3",
+          "source": "security-employee",
+          "target": "security-cognito",
+          "type": "request",
+          "kind": "flow",
+          "d": "M280 89 V69 H1395 V89",
+          "label": "Hosted sign-in / PKCE exchange",
+          "pos": [
+            860,
+            63
+          ],
+          "description": "Hosted sign-in / PKCE exchange"
+        },
+        {
+          "id": "security-4",
+          "source": "security-employee",
+          "target": "security-api",
+          "type": "request",
+          "kind": "flow",
+          "d": "M270 201 V222 H540 V310",
+          "label": "Browser bearer token",
+          "pos": [
+            410,
+            216
+          ],
+          "description": "Browser bearer token"
+        },
+        {
+          "id": "security-5",
+          "source": "security-cognito",
+          "target": "security-api",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1394 201 V235 H660 V310",
+          "label": "JWT authorizer trusts Cognito issuer",
+          "pos": [
+            985,
+            228
+          ],
+          "description": "JWT authorizer trusts Cognito issuer"
+        },
+        {
+          "id": "security-6",
+          "source": "security-iam",
+          "target": "security-api",
+          "type": "request",
+          "kind": "flow",
+          "d": "M378 366 H430",
+          "label": null,
+          "pos": null,
+          "description": "Separate IAM-authorized SigV4 operator routes"
+        },
+        {
+          "id": "security-7",
+          "source": "security-api",
+          "target": "security-apiworker",
+          "type": "request",
+          "kind": "flow",
+          "d": "M774 366 H826",
+          "label": null,
+          "pos": null,
+          "description": "Authorized HTTP API invokes backend"
+        },
+        {
+          "id": "security-8",
+          "source": "security-apiworker",
+          "target": "security-ddb",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1170 366 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Metadata query and server-side owner comparison"
+        },
+        {
+          "id": "security-9",
+          "source": "security-apiworker",
+          "target": "security-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1095 422 V531",
+          "label": "Presigns direct upload",
+          "pos": [
+            1186,
+            480
+          ],
+          "description": "Presigns direct upload"
+        },
+        {
+          "id": "security-10",
+          "source": "security-apiworker",
+          "target": "security-output",
+          "type": "security",
+          "kind": "policy",
+          "d": "M890 422 V447 H600 V531",
+          "label": "Authorizes clean results",
+          "pos": [
+            740,
+            441
+          ],
+          "description": "Authorizes clean results"
+        },
+        {
+          "id": "security-11",
+          "source": "security-input",
+          "target": "security-guard",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1170 566 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Scoped malware scan event path via EventBridge"
+        },
+        {
+          "id": "security-12",
+          "source": "security-guard",
+          "target": "security-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1222 608 H1170",
+          "label": null,
+          "pos": null,
+          "description": "GuardDuty controls result tag; non-clean reads are denied"
+        }
+      ]
+    },
+    "operations": {
+      "nodes": [
+        {
+          "id": "operations-input",
+          "key": "input",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-intake",
+          "key": "intake",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-dispatch",
+          "key": "dispatch",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-sfn",
+          "key": "sfn",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-cfn",
+          "key": "cfn",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-dlq",
+          "key": "dlq",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-ddb",
+          "key": "ddb",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-worker",
+          "key": "worker",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-iam",
+          "key": "iam",
+          "x": 34,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-cw",
+          "key": "cw",
+          "x": 430,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "operations-sns",
+          "key": "sns",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "operations-1",
+          "source": "operations-input",
+          "target": "operations-intake",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "Object-created event"
+        },
+        {
+          "id": "operations-2",
+          "source": "operations-intake",
+          "target": "operations-dispatch",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "Intake message delivered to dispatcher"
+        },
+        {
+          "id": "operations-3",
+          "source": "operations-dispatch",
+          "target": "operations-sfn",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1170 145 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Dispatcher starts workflow"
+        },
+        {
+          "id": "operations-4",
+          "source": "operations-intake",
+          "target": "operations-dlq",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M545 201 V310",
+          "label": "5 receives / failure",
+          "pos": [
+            450,
+            257
+          ],
+          "description": "5 receives / failure"
+        },
+        {
+          "id": "operations-5",
+          "source": "operations-dlq",
+          "target": "operations-intake",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M660 310 V201",
+          "label": "Manual redrive after repair",
+          "pos": [
+            778,
+            285
+          ],
+          "description": "Manual redrive after repair"
+        },
+        {
+          "id": "operations-6",
+          "source": "operations-sfn",
+          "target": "operations-worker",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1395 201 V310",
+          "label": "Workflow tasks",
+          "pos": [
+            1480,
+            257
+          ],
+          "description": "Workflow tasks"
+        },
+        {
+          "id": "operations-7",
+          "source": "operations-worker",
+          "target": "operations-ddb",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1222 366 H1170",
+          "label": null,
+          "pos": null,
+          "description": "Persist attempt, failure code, stage and retryability"
+        },
+        {
+          "id": "operations-8",
+          "source": "operations-dlq",
+          "target": "operations-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M600 422 V531",
+          "label": "DLQ visible metric",
+          "pos": [
+            504,
+            495
+          ],
+          "description": "DLQ visible metric"
+        },
+        {
+          "id": "operations-9",
+          "source": "operations-worker",
+          "target": "operations-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1280 422 V436 H700 V531",
+          "label": "Lambda logs / metrics",
+          "pos": [
+            806,
+            507
+          ],
+          "description": "Lambda logs / metrics"
+        },
+        {
+          "id": "operations-10",
+          "source": "operations-worker",
+          "target": "operations-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1395 422 V448 H998 V531",
+          "label": "Application failure / threat alert",
+          "pos": [
+            1220,
+            478
+          ],
+          "description": "Application failure / threat alert"
+        },
+        {
+          "id": "operations-11",
+          "source": "operations-sfn",
+          "target": "operations-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1566 145 H1588 V702 H600 V643",
+          "label": "Step Functions failure / timeout metrics",
+          "pos": [
+            1040,
+            695
+          ],
+          "description": "Step Functions failure / timeout metrics"
+        },
+        {
+          "id": "operations-12",
+          "source": "operations-cw",
+          "target": "operations-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M774 587 H826",
+          "label": null,
+          "pos": null,
+          "description": "CloudWatch aggregate alarm notification"
+        }
+      ]
+    }
+  },
+  "intro": {
+    "title": "DocFlow Enterprise",
+    "category": "Capstone 02 · Architecture explorer",
+    "overview": "AITS employee document workspace built around an authenticated, event-driven, serverless AWS workflow. The explorer describes the final architecture demonstrated in this project, not a live monitoring dashboard.",
+    "purpose": "Accept business PDFs and images, screen uploads for malware, extract text from clean valid documents, isolate each employee’s records, and notify operators of failures.",
+    "config": [
+      [
+        "Region",
+        "us-east-1 · global CloudFront"
+      ],
+      [
+        "Identity",
+        "Cognito employees / IAM operators"
+      ],
+      [
+        "Processing",
+        "S3 → SQS → Lambda → Step Functions"
+      ],
+      [
+        "Security",
+        "GuardDuty, exact-version tag gate"
+      ],
+      [
+        "Results",
+        "Textract · private JSON/TXT"
+      ]
+    ],
+    "how": [
+      "Select any resource to highlight its connected flow and open its explanation.",
+      "Select a linked AWS service name to read its official documentation in a new tab. Related component buttons navigate within the explorer.",
+      "Switch between Overview, Document Processing, Identity & Security, and Reliability & Operations.",
+      "Use Fit, zoom, full screen, or drag to pan when zoomed. Toggle dark/light mode; pause motion during focus."
+    ]
+  },
+  "docTerms": {
+    "Amazon CloudFront": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+    "CloudFront": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+    "Amazon Simple Storage Service": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "Amazon S3": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "S3": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "Amazon Cognito": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+    "Cognito": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+    "Amazon API Gateway": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api.html",
+    "API Gateway": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api.html",
+    "AWS Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "API Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "Dispatcher Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "Worker Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "Amazon DynamoDB": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+    "DynamoDB": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+    "GuardDuty Malware Protection for S3": "https://docs.aws.amazon.com/guardduty/latest/ug/gdu-malware-protection-s3.html",
+    "Malware Protection for S3": "https://docs.aws.amazon.com/guardduty/latest/ug/gdu-malware-protection-s3.html",
+    "Amazon GuardDuty": "https://docs.aws.amazon.com/guardduty/latest/ug/gdu-malware-protection-s3.html",
+    "GuardDuty": "https://docs.aws.amazon.com/guardduty/latest/ug/gdu-malware-protection-s3.html",
+    "Amazon EventBridge": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+    "EventBridge": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+    "Amazon Simple Queue Service": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "Amazon SQS": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "SQS": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "SQS dead-letter queue": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "dead-letter queues": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "dead-letter queue": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "SQS DLQ": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "DLQ": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html",
+    "AWS Step Functions": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+    "Step Functions": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+    "Amazon Textract": "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+    "Textract": "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+    "Amazon CloudWatch": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+    "CloudWatch": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+    "Amazon Simple Notification Service": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+    "Amazon SNS": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+    "SNS": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+    "AWS Identity and Access Management": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+    "AWS IAM": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+    "IAM": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+    "AWS CloudFormation": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+    "CloudFormation": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html"
+  },
+  "relatedLabels": {
+    "employee": "Employees",
+    "cognito": "Amazon Cognito",
+    "api": "API Gateway",
+    "apiworker": "API Lambda",
+    "ddb": "DynamoDB",
+    "cloudfront": "CloudFront",
+    "site": "S3 portal bucket",
+    "input": "S3 input bucket",
+    "guard": "GuardDuty",
+    "eb": "EventBridge",
+    "intake": "SQS intake",
+    "dispatch": "Dispatcher Lambda",
+    "sfn": "Step Functions",
+    "worker": "Worker Lambda",
+    "textract": "Amazon Textract",
+    "output": "S3 output bucket",
+    "dlq": "SQS DLQ",
+    "cw": "CloudWatch",
+    "sns": "SNS alerts",
+    "iam": "IAM operator",
+    "cfn": "CloudFormation"
   }
 }

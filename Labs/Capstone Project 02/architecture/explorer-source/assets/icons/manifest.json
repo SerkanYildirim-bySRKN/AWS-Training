@@ -1,0 +1,70 @@
+{
+  "guard.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Security-Identity/64/Arch_Amazon-GuardDuty_64.svg",
+    "sha256": "f336f781d32fb90f55fedba5521c7393e5f2b607cca79ef1a6c56dba9ab146a0"
+  },
+  "cloudfront.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Networking-Content-Delivery/64/Arch_Amazon-CloudFront_64.svg",
+    "sha256": "664919982792a69058077eaf39240afd320bbcbd082d36a9148184ec32708cd5"
+  },
+  "textract.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Artificial-Intelligence/64/Arch_Amazon-Textract_64.svg",
+    "sha256": "a300b851c0db0d265ccb68d37961337d44e184fd188940af62a2679a4846704c"
+  },
+  "dynamodb.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Databases/64/Arch_Amazon-DynamoDB_64.svg",
+    "sha256": "ed169f049cc24c954cfbe3d14695d5b022558c45e5605936a565d1347c14b664"
+  },
+  "s3.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Storage/64/Arch_Amazon-Simple-Storage-Service_64.svg",
+    "sha256": "b92c5101cc6565dd12df37655802279f8fba0c719279f62f93106d26750b36c6"
+  },
+  "sfn.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Application-Integration/64/Arch_AWS-Step-Functions_64.svg",
+    "sha256": "19da6b2ef57df3a441b122b33def713b9715e95f74b5033d98e81629babe7ba5"
+  },
+  "iam.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Security-Identity/64/Arch_AWS-Identity-and-Access-Management_64.svg",
+    "sha256": "3135793557c065d0481a3985ccc0574b36278d56a2e2c5d59107d0d28f51b827"
+  },
+  "users-light.svg": {
+    "source_entry": "Resource-Icons_07312026/Res_General-Icons/Res_48_Light/Res_Users_48_Light.svg",
+    "sha256": "70a2a73c69e9f21a46133b60a3a07e45b23f35c3f141d572e61a43945cbb4682"
+  },
+  "eb.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Application-Integration/64/Arch_Amazon-EventBridge_64.svg",
+    "sha256": "7e8eed6f3d27692c6abbfa2b04095760b727ba23a37d54129ef3530c001a9a1d"
+  },
+  "cognito.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Security-Identity/64/Arch_Amazon-Cognito_64.svg",
+    "sha256": "cf9c55baa325d5d07aea0054115b1b24d68c1d7e046a4f8a360ccdefbba507e9"
+  },
+  "sns.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Application-Integration/64/Arch_Amazon-Simple-Notification-Service_64.svg",
+    "sha256": "f0781cd57174dd2ddfe2d2033566c73f5c0bf8192610eec5194e7a7756187dfe"
+  },
+  "cloudwatch.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Management-Tools/64/Arch_Amazon-CloudWatch_64.svg",
+    "sha256": "a84b5b88172ab39170eaa6154345332d755758a37cda6a5580981cf679e01c0b"
+  },
+  "sqs.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Application-Integration/64/Arch_Amazon-Simple-Queue-Service_64.svg",
+    "sha256": "bbab2545dccba2e11aff74e42c7f8078a9051b14b16114e539da1c4b09bdbdcd"
+  },
+  "api.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Networking-Content-Delivery/64/Arch_Amazon-API-Gateway_64.svg",
+    "sha256": "a91afd652b8d3412179d0257a818165149224d521e4e1906ee8ea0cd28666a31"
+  },
+  "users.svg": {
+    "source_entry": "Resource-Icons_07312026/Res_General-Icons/Res_48_Dark/Res_Users_48_Dark.svg",
+    "sha256": "73861576114dbaaf21125a8d9945b6e4d9b41e20c86c6a2bf6c39e7465162f5e"
+  },
+  "cfn.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Management-Tools/64/Arch_AWS-CloudFormation_64.svg",
+    "sha256": "6b49bc40b92438d199b60f35e59814264adcce3df4623cbe2bba2933dfcb9fd7"
+  },
+  "lambda.svg": {
+    "source_entry": "Architecture-Service-Icons_07312026/Arch_Compute/64/Arch_AWS-Lambda_64.svg",
+    "sha256": "5818c80cd8e7d08891a2492c7694f472ca914fb3a99d9ef8e597db0b37ad7f13"
+  }
+}
