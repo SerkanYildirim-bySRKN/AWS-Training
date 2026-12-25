@@ -38,6 +38,22 @@ I designed, deployed and validated a highly available, Multi-AZ AWS architecture
 
 Explore the architecture, service configurations, access controls and connected traffic paths. The interactive explorer presents the deployed design using official AWS icons, four focused views and both dark and light themes.
 
+**[Capstone Project 02 — DocFlow Enterprise (AITS)](Labs/Capstone%20Project%2002/README.md)**
+
+I designed, deployed and validated a secure serverless document-processing platform on AWS. DocFlow Enterprise combines an authenticated employee portal, asynchronous document text extraction, malware screening, individual document ownership, and controlled failure recovery. The same CloudFormation stack was progressively upgraded from the processing foundation to the final employee portal.
+
+[View the complete project](Labs/Capstone%20Project%2002/README.md) · [Illustrated deployment and validation](Labs/Capstone%20Project%2002/docs/DEPLOYMENT.md) · [Project highlights](#capstone-project-02--docflow-enterprise-aits)
+
+<p align="center">
+  <a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Capstone%20Project%2002/architecture/">
+    <img src="Labs/Capstone%20Project%2002/architecture/DocFlow-AWS-Architecture.gif" alt="AITS DocFlow Enterprise — AWS architecture walkthrough" width="100%">
+  </a>
+</p>
+
+**[Launch Interactive Architecture Explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Capstone%20Project%2002/architecture/)** · [Explore DocFlow Enterprise](Labs/Capstone%20Project%2002/README.md) · [Video walkthrough](Labs/Capstone%20Project%2002/architecture/DocFlow-AWS-Architecture.mp4)
+
+Explore the final architecture overview and three focused views: document processing, secure access (including GuardDuty malware protection), and reliable event-driven recovery. The project documentation includes real AWS screenshots and recordings of successful uploads, malware blocking, validation errors, and employee-isolation tests.
+
 
 ## AWS Hands-On Labs
 

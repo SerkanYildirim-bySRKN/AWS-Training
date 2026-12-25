@@ -1,0 +1,1130 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Capstone 02 - DocFlow Enterprise | Employee portal and IAM-authenticated document processing with GuardDuty scan gate'
+Parameters:
+  DeploymentName:
+    Type: String
+    Default: docflow-enterprise
+    AllowedPattern: '^[a-z][a-z0-9-]{2,23}$'
+    ConstraintDescription: Use 3-24 lowercase letters, numbers, and hyphens.
+  AlertEmail:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional SNS email address; confirm subscription before failure tests.
+  InjectDispatcherFailure:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Test only. Forces SQS dispatch failure to demonstrate DLQ redrive.
+  InjectWorkflowFailure:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Test only. Forces workflow failure after valid document checks.
+  PortalDomainPrefix:
+    Type: String
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{2,61}[a-z0-9]$'
+    Description: Unique Cognito hosted login domain prefix; preserve on subsequent updates.
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+Resources:
+  IntakeDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${DeploymentName}-intake-dlq'
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+      RedriveAllowPolicy:
+        redrivePermission: byQueue
+        sourceQueueArns:
+          - !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${DeploymentName}-intake'
+  IntakeQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${DeploymentName}-intake'
+      VisibilityTimeout: 90
+      MessageRetentionPeriod: 345600
+      ReceiveMessageWaitTimeSeconds: 20
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt IntakeDLQ.Arn
+        maxReceiveCount: 5
+  IntakeQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref IntakeQueue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowIntakeBucketOnly
+            Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt IntakeQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:s3:::${DeploymentName}-${AWS::AccountId}-${AWS::Region}-input'
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+  InputBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: IntakeQueuePolicy
+    Properties:
+      BucketName: !Sub '${DeploymentName}-${AWS::AccountId}-${AWS::Region}-input'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: PortfolioSafetyNet
+            Status: Enabled
+            ExpirationInDays: 14
+            NoncurrentVersionExpiration: {NoncurrentDays: 14}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+          - Id: ExpiredDeleteMarkers
+            Status: Enabled
+            ExpiredObjectDeleteMarker: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Sub 'https://${PortalDistribution.DomainName}']
+            AllowedMethods: [POST, GET, HEAD]
+            AllowedHeaders: ['*']
+            MaxAge: 300
+      NotificationConfiguration:
+        EventBridgeConfiguration: {EventBridgeEnabled: true}
+        QueueConfigurations:
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt IntakeQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: incoming/
+  OutputBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${DeploymentName}-${AWS::AccountId}-${AWS::Region}-output'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins: [!Sub 'https://${PortalDistribution.DomainName}']
+            AllowedMethods: [GET, HEAD]
+            AllowedHeaders: ['*']
+            MaxAge: 300
+      LifecycleConfiguration:
+        Rules:
+          - Id: PortfolioSafetyNet
+            Status: Enabled
+            ExpirationInDays: 14
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+  InputBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref InputBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt InputBucket.Arn, !Sub '${InputBucket.Arn}/*']
+            Condition:
+              Bool: {aws:SecureTransport: 'false'}
+          - Sid: DenyReadUnlessMalwareScanClean
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:GetObject, s3:GetObjectVersion]
+            Resource: !Sub '${InputBucket.Arn}/incoming/*'
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !GetAtt MalwareScanRole.Arn
+              StringNotEquals:
+                s3:ExistingObjectTag/GuardDutyMalwareScanStatus: NO_THREATS_FOUND
+          - Sid: OnlyScannerCanChangeIntakeTags
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:PutObjectTagging, s3:PutObjectVersionTagging, s3:DeleteObjectTagging, s3:DeleteObjectVersionTagging]
+            Resource: !Sub '${InputBucket.Arn}/incoming/*'
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !GetAtt MalwareScanRole.Arn
+          - Sid: DenyClientSuppliedScanTag
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${InputBucket.Arn}/incoming/*'
+            Condition:
+              ForAnyValue:StringEquals:
+                s3:RequestObjectTagKeys: GuardDutyMalwareScanStatus
+  MalwareScanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: malware-protection-plan.guardduty.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ScanDocFlowIntake
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: AllowManagedRuleToSendS3EventsToGuardDuty
+                Effect: Allow
+                Action: [events:PutRule, events:DeleteRule, events:PutTargets, events:RemoveTargets]
+                Resource: !Sub 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*'
+                Condition:
+                  StringLike: {events:ManagedBy: malware-protection-plan.guardduty.amazonaws.com}
+              - Sid: AllowGuardDutyToMonitorEventBridgeManagedRule
+                Effect: Allow
+                Action: [events:DescribeRule, events:ListTargetsByRule]
+                Resource: !Sub 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*'
+              - Sid: AllowPostScanTag
+                Effect: Allow
+                Action: [s3:PutObjectTagging, s3:GetObjectTagging, s3:PutObjectVersionTagging, s3:GetObjectVersionTagging]
+                Resource: [!Sub '${InputBucket.Arn}/incoming/*', !Sub '${InputBucket.Arn}/malware-protection-resource-validation-object']
+              - Sid: AllowEnableS3EventBridgeEvents
+                Effect: Allow
+                Action: [s3:PutBucketNotification, s3:GetBucketNotification]
+                Resource: !GetAtt InputBucket.Arn
+              - Sid: AllowPutValidationObject
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${InputBucket.Arn}/malware-protection-resource-validation-object'
+              - Sid: AllowCheckBucketOwnership
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt InputBucket.Arn
+              - Sid: AllowMalwareScan
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: [!Sub '${InputBucket.Arn}/incoming/*', !Sub '${InputBucket.Arn}/malware-protection-resource-validation-object']
+  MalwareProtectionPlan:
+    Type: AWS::GuardDuty::MalwareProtectionPlan
+    DependsOn: InputBucketPolicy
+    Properties:
+      Role: !GetAtt MalwareScanRole.Arn
+      ProtectedResource:
+        S3Bucket:
+          BucketName: !Ref InputBucket
+          ObjectPrefixes: [incoming/]
+      Actions:
+        Tagging:
+          Status: ENABLED
+      Tags:
+        - {Key: Project, Value: !Ref DeploymentName}
+  OutputBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref OutputBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt OutputBucket.Arn, !Sub '${OutputBucket.Arn}/*']
+            Condition:
+              Bool: {aws:SecureTransport: 'false'}
+  Documents:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${DeploymentName}-documents'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: documentId, AttributeType: S}
+        - {AttributeName: owner, AttributeType: S}
+        - {AttributeName: createdAt, AttributeType: S}
+      KeySchema:
+        - {AttributeName: documentId, KeyType: HASH}
+      GlobalSecondaryIndexes:
+        - IndexName: OwnerCreatedIndex
+          KeySchema:
+            - {AttributeName: owner, KeyType: HASH}
+            - {AttributeName: createdAt, KeyType: RANGE}
+          Projection:
+            ProjectionType: INCLUDE
+            NonKeyAttributes: [filename, contentType, sizeBytes, status, attempt, updatedAt, completedAt, pageCount, lineCount, scanStatus, failureCode, failureStage, retryable]
+      SSESpecification: {SSEEnabled: true, SSEType: KMS}
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub '${DeploymentName}-alerts'
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref Alerts
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Alerts]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: [sns:GetTopicAttributes, sns:SetTopicAttributes, sns:AddPermission, sns:RemovePermission, sns:DeleteTopic, sns:Subscribe, sns:ListSubscriptionsByTopic, sns:Publish]
+            Resource: !Ref Alerts
+          - Sid: AllowProjectAlarms
+            Effect: Allow
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref Alerts
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${DeploymentName}-*'
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DeploymentName}-api'
+      RetentionInDays: 7
+  DispatcherLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DeploymentName}-dispatcher'
+      RetentionInDays: 7
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DeploymentName}-worker'
+      RetentionInDays: 7
+  HttpAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/${DeploymentName}'
+      RetentionInDays: 7
+  WorkflowLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/vendedlogs/states/${DeploymentName}'
+      RetentionInDays: 7
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DocFlowApi
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ApiLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !GetAtt Documents.Arn
+              - Effect: Allow
+                Action: dynamodb:Query
+                Resource: !Sub '${Documents.Arn}/index/OwnerCreatedIndex'
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+              - Effect: Allow
+                Action: s3:GetObjectVersion
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+                Condition:
+                  StringEquals:
+                    s3:ExistingObjectTag/GuardDutyMalwareScanStatus: NO_THREATS_FOUND
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${OutputBucket.Arn}/results/*'
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt IntakeQueue.Arn
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DocFlowWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt WorkerLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Documents.Arn
+              - Effect: Allow
+                Action: [s3:GetObjectTagging, s3:GetObjectVersionTagging]
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+                Condition:
+                  StringEquals:
+                    s3:ExistingObjectTag/GuardDutyMalwareScanStatus: NO_THREATS_FOUND
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${OutputBucket.Arn}/results/*'
+              - Effect: Allow
+                Action: [textract:StartDocumentTextDetection, textract:GetDocumentTextDetection]
+                Resource: '*'
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Alerts
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${DeploymentName}-api'
+      Role: !GetAtt ApiRole.Arn
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Documents
+          INPUT_BUCKET: !Ref InputBucket
+          OUTPUT_BUCKET: !Ref OutputBucket
+          QUEUE_URL: !Ref IntakeQueue
+          PORTAL_ISSUER: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PortalUserPool}'
+          PORTAL_CLIENT_ID: !Ref PortalUserPoolClient
+      Code:
+        ZipFile: |
+__API__
+  WorkerFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: MalwareProtectionPlan
+    Properties:
+      FunctionName: !Sub '${DeploymentName}-worker'
+      Role: !GetAtt WorkerRole.Arn
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 90
+      MemorySize: 512
+      Environment:
+        Variables:
+          TABLE: !Ref Documents
+          INPUT_BUCKET: !Ref InputBucket
+          OUTPUT_BUCKET: !Ref OutputBucket
+          ALERTS_TOPIC: !Ref Alerts
+          INJECT_WORKFLOW_FAILURE: !Ref InjectWorkflowFailure
+      Code:
+        ZipFile: |
+__WORKER__
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: states.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${DeploymentName}-workflow'
+      Policies:
+        - PolicyName: InvokeWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt WorkerFunction.Arn
+              - Effect: Allow
+                # Log delivery APIs require wildcard resource scope.
+                Action:
+                  - logs:CreateLogDelivery
+                  - logs:GetLogDelivery
+                  - logs:UpdateLogDelivery
+                  - logs:DeleteLogDelivery
+                  - logs:ListLogDeliveries
+                  - logs:PutResourcePolicy
+                  - logs:DescribeResourcePolicies
+                  - logs:DescribeLogGroups
+                Resource: '*'
+  Workflow:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub '${DeploymentName}-workflow'
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt WorkflowRole.Arn
+      LoggingConfiguration:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt WorkflowLogs.Arn
+      Definition:
+        Comment: Require a clean GuardDuty tag on the exact S3 object version before validation and Textract.
+        StartAt: CheckMalwareScan
+        TimeoutSeconds: 1200
+        States:
+          CheckMalwareScan:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: scan
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: MalwareFailureStage
+            Next: EvaluateMalwareScan
+          EvaluateMalwareScan:
+            Type: Choice
+            Choices:
+              - Variable: '$.scanStatus'
+                StringEquals: NO_THREATS_FOUND
+                Next: ValidateAndStart
+              - Variable: '$.scanStatus'
+                StringEquals: THREATS_FOUND
+                Next: SetMalwareDetected
+              - And:
+                  - Variable: '$.scanStatus'
+                    StringEquals: PENDING
+                  - Variable: '$.scanPollCount'
+                    NumericLessThan: 43
+                Next: WaitForMalwareScan
+              - Variable: '$.scanStatus'
+                StringEquals: PENDING
+                Next: SetMalwareScanTimeout
+              - Variable: '$.scanStatus'
+                StringEquals: UNSUPPORTED
+                Next: SetMalwareScanUnsupported
+            Default: SetMalwareScanUnsuccessful
+          WaitForMalwareScan:
+            Type: Wait
+            Seconds: 10
+            Next: CheckMalwareScan
+          SetMalwareDetected:
+            Type: Pass
+            Result: {Error: MalwareDetected}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          SetMalwareScanUnsupported:
+            Type: Pass
+            Result: {Error: MalwareScanUnsupported}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          SetMalwareScanUnsuccessful:
+            Type: Pass
+            Result: {Error: MalwareScanUnsuccessful}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          SetMalwareScanTimeout:
+            Type: Pass
+            Result: {Error: MalwareScanTimeout}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          MalwareFailureStage:
+            Type: Pass
+            Result: MALWARE_SCAN
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          ValidateAndStart:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: start
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [InjectedFailure, RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: StartFailureStage
+            Next: WaitForTextract
+          WaitForTextract:
+            Type: Wait
+            Seconds: 10
+            Next: PollTextract
+          PollTextract:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: poll
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: PollFailureStage
+            Next: CheckTextract
+          CheckTextract:
+            Type: Choice
+            Choices:
+              - Variable: '$.textractStatus'
+                StringEquals: SUCCEEDED
+                Next: PersistResults
+              - Variable: '$.textractStatus'
+                StringEquals: FAILED
+                Next: SetTextractFailed
+              - Variable: '$.textractStatus'
+                StringEquals: PARTIAL_SUCCESS
+                Next: SetTextractPartial
+              - And:
+                  - Variable: '$.textractStatus'
+                    StringEquals: IN_PROGRESS
+                  - Variable: '$.pollCount'
+                    NumericLessThan: 36
+                Next: WaitForTextract
+            Default: SetPollTimeout
+          PersistResults:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: finish
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: PersistFailureStage
+            Next: Completed
+          StartFailureStage:
+            Type: Pass
+            Result: VALIDATE_OR_START
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          PollFailureStage:
+            Type: Pass
+            Result: TEXTRACT_POLL
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          PersistFailureStage:
+            Type: Pass
+            Result: PERSIST_RESULTS
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          SetTextractFailed:
+            Type: Pass
+            Result: {Error: TextractJobFailed}
+            ResultPath: '$.failure'
+            Next: PollFailureStage
+          SetTextractPartial:
+            Type: Pass
+            Result: {Error: TextractPartialSuccess}
+            ResultPath: '$.failure'
+            Next: PollFailureStage
+          SetPollTimeout:
+            Type: Pass
+            Result: {Error: TextractPollTimeout}
+            ResultPath: '$.failure'
+            Next: PollFailureStage
+          RecordFailure:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: fail
+              document.$: '$'
+              failure.$: '$.failure'
+              stage.$: '$.failureStage'
+            Retry:
+              - ErrorEquals: [States.ALL]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Next: WorkflowFailed
+          Completed:
+            Type: Succeed
+          WorkflowFailed:
+            Type: Fail
+            Error: DocFlowProcessingFailed
+            Cause: See DynamoDB failure state and CloudWatch logs.
+  TerminalWorkflowRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${DeploymentName}-workflow-terminal'
+      EventPattern:
+        source: [aws.states]
+        detail-type: ['Step Functions Execution Status Change']
+        detail:
+          stateMachineArn: [!Ref Workflow]
+          status: [FAILED, TIMED_OUT, ABORTED]
+      Targets:
+        - Id: RecordTerminalFailure
+          Arn: !GetAtt WorkerFunction.Arn
+  TerminalWorkflowPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WorkerFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt TerminalWorkflowRule.Arn
+  DispatcherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DocFlowDispatch
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt DispatcherLogs.Arn
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt IntakeQueue.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Documents.Arn
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref Workflow
+  DispatcherFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${DeploymentName}-dispatcher'
+      Role: !GetAtt DispatcherRole.Arn
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Documents
+          STATE_MACHINE_ARN: !Ref Workflow
+          INPUT_BUCKET: !Ref InputBucket
+          INJECT_DISPATCH_FAILURE: !Ref InjectDispatcherFailure
+      Code:
+        ZipFile: |
+__DISPATCHER__
+  IntakeMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt IntakeQueue.Arn
+      FunctionName: !GetAtt DispatcherFunction.Arn
+      Enabled: true
+      BatchSize: 1
+      ScalingConfig: {MaximumConcurrency: 2}
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${DeploymentName}-api'
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: [!Sub 'https://${PortalDistribution.DomainName}']
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [authorization, content-type]
+        MaxAge: 300
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunction.Arn}/invocations'
+      IntegrationMethod: POST
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 15000
+  SubmitRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /documents'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  StatusRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /documents/{id}'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  ResultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /documents/{id}/results'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  RetryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /documents/{id}/retry'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/documents*'
+
+  PortalSiteBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+  PortalOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${DeploymentName}-portal-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  PortalHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${DeploymentName}-portal-security'
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            ContentSecurityPolicy: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.amazonaws.com https://*.amazoncognito.com; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            Override: true
+          ContentTypeOptions: {Override: true}
+          FrameOptions: {FrameOption: DENY, Override: true}
+          ReferrerPolicy: {ReferrerPolicy: no-referrer, Override: true}
+          StrictTransportSecurity: {AccessControlMaxAgeSec: 31536000, IncludeSubdomains: true, Override: true}
+  PortalDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${DeploymentName} employee document portal'
+        PriceClass: PriceClass_100
+        HttpVersion: http2and3
+        DefaultRootObject: index.html
+        Origins:
+          - Id: SiteOrigin
+            DomainName: !GetAtt PortalSiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt PortalOriginAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+        DefaultCacheBehavior:
+          TargetOriginId: SiteOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          ResponseHeadersPolicyId: !GetAtt PortalHeaders.Id
+  PortalSiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PortalSiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: CloudFrontReadOnly
+            Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${PortalSiteBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${PortalDistribution}'
+          - Sid: EnforceTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt PortalSiteBucket.Arn, !Sub '${PortalSiteBucket.Arn}/*']
+            Condition:
+              Bool: {aws:SecureTransport: 'false'}
+  PortalUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub '${DeploymentName}-employees'
+      UserPoolTier: LITE
+      UsernameAttributes: [email]
+      UsernameConfiguration: {CaseSensitive: false}
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig: {AllowAdminCreateUserOnly: true}
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 3
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - {Name: verified_email, Priority: 1}
+      MfaConfiguration: 'OFF'
+  PortalScope:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      UserPoolId: !Ref PortalUserPool
+      Identifier: docflow
+      Name: DocFlow document API
+      Scopes:
+        - ScopeName: documents
+          ScopeDescription: Manage your own documents
+  PortalUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: PortalScope
+    Properties:
+      UserPoolId: !Ref PortalUserPool
+      ClientName: AITS DocFlow
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, docflow/documents]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Sub 'https://${PortalDistribution.DomainName}/']
+      LogoutURLs: [!Sub 'https://${PortalDistribution.DomainName}/']
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AccessTokenValidity: 30
+      IdTokenValidity: 30
+      RefreshTokenValidity: 1
+      TokenValidityUnits: {AccessToken: minutes, IdToken: minutes, RefreshToken: days}
+      ExplicitAuthFlows: [ALLOW_USER_SRP_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+  PortalLoginDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref PortalDomainPrefix
+      UserPoolId: !Ref PortalUserPool
+      ManagedLoginVersion: 1
+  PortalAuthorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref HttpApi
+      Name: CognitoEmployeeJWT
+      AuthorizerType: JWT
+      IdentitySource: ['$request.header.Authorization']
+      JwtConfiguration:
+        Audience: [!Ref PortalUserPoolClient]
+        Issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${PortalUserPool}'
+  PortalApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/portal/documents*'
+  PortalListRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /portal/documents'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref PortalAuthorizer
+      AuthorizationScopes: [docflow/documents]
+      Target: !Sub 'integrations/${ApiIntegration}'
+  PortalSubmitRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /portal/documents'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref PortalAuthorizer
+      AuthorizationScopes: [docflow/documents]
+      Target: !Sub 'integrations/${ApiIntegration}'
+  PortalStatusRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /portal/documents/{id}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref PortalAuthorizer
+      AuthorizationScopes: [docflow/documents]
+      Target: !Sub 'integrations/${ApiIntegration}'
+  PortalResultsRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /portal/documents/{id}/results'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref PortalAuthorizer
+      AuthorizationScopes: [docflow/documents]
+      Target: !Sub 'integrations/${ApiIntegration}'
+  PortalRetryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /portal/documents/{id}/retry'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref PortalAuthorizer
+      AuthorizationScopes: [docflow/documents]
+      Target: !Sub 'integrations/${ApiIntegration}'
+  PortalOriginalRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /portal/documents/{id}/source'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref PortalAuthorizer
+      AuthorizationScopes: [docflow/documents]
+      Target: !Sub 'integrations/${ApiIntegration}'
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [SubmitRoute, StatusRoute, ResultRoute, RetryRoute, ApiInvokePermission, PortalListRoute, PortalSubmitRoute, PortalStatusRoute, PortalResultsRoute, PortalRetryRoute, PortalOriginalRoute, PortalApiInvokePermission]
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpAccessLogs.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","responseLength":"$context.responseLength"}'
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-dlq-visible'
+      AlarmDescription: Queue dispatch failures exhausted retries. Inspect DLQ and redrive after correction.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt IntakeDLQ.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  QueueAgeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-queue-age'
+      AlarmDescription: Oldest waiting message has exceeded five minutes.
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions: [{Name: QueueName, Value: !GetAtt IntakeQueue.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 300
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  WorkflowFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-workflow-failed'
+      AlarmDescription: Step Functions execution failed; inspect document status and execution history.
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions: [{Name: StateMachineArn, Value: !Ref Workflow}]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  WorkflowTimeoutAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-workflow-timeout'
+      AlarmDescription: Step Functions execution timed out.
+      Namespace: AWS/States
+      MetricName: ExecutionsTimedOut
+      Dimensions: [{Name: StateMachineArn, Value: !Ref Workflow}]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+Outputs:
+  ApiEndpoint:
+    Value: !GetAtt HttpApi.ApiEndpoint
+  InputBucket:
+    Value: !Ref InputBucket
+  OutputBucket:
+    Value: !Ref OutputBucket
+  DocumentsTable:
+    Value: !Ref Documents
+  IntakeQueueUrl:
+    Value: !Ref IntakeQueue
+  IntakeQueueArn:
+    Value: !GetAtt IntakeQueue.Arn
+  DLQUrl:
+    Value: !Ref IntakeDLQ
+  DLQArn:
+    Value: !GetAtt IntakeDLQ.Arn
+  WorkflowArn:
+    Value: !Ref Workflow
+  DispatcherMappingUuid:
+    Value: !Ref IntakeMapping
+  AlertsTopicArn:
+    Value: !Ref Alerts
+  DispatcherFunction:
+    Value: !Ref DispatcherFunction
+  WorkerFunction:
+    Value: !Ref WorkerFunction
+  MalwareProtectionPlanId:
+    Value: !GetAtt MalwareProtectionPlan.MalwareProtectionPlanId
+  PortalBucket:
+    Value: !Ref PortalSiteBucket
+  PortalUrl:
+    Value: !Sub 'https://${PortalDistribution.DomainName}/'
+  PortalDistributionId:
+    Value: !Ref PortalDistribution
+  PortalUserPoolId:
+    Value: !Ref PortalUserPool
+  PortalClientId:
+    Value: !Ref PortalUserPoolClient
+  PortalAuthUrl:
+    Value: !Sub 'https://${PortalDomainPrefix}.auth.${AWS::Region}.amazoncognito.com'

@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+aws-credentials*
+config.local.js
+.DS_Store

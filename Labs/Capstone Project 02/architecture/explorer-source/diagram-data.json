@@ -1,0 +1,891 @@
+{
+  "views": {
+    "overview": [
+      "DocFlow Enterprise | Final architecture",
+      "Employee portal \u2022 identity \u2022 secure event-driven intake \u2022 text extraction \u2022 observability",
+      1660,
+      976,
+      [
+        [
+          "employee",
+          "employee",
+          40,
+          165,
+          "Employee browser",
+          "HTTPS + JWT"
+        ],
+        [
+          "cognito",
+          "cognito",
+          375,
+          165,
+          "Amazon Cognito",
+          "Hosted sign-in / PKCE"
+        ],
+        [
+          "api",
+          "api",
+          710,
+          165,
+          "API Gateway",
+          "JWT + IAM routes"
+        ],
+        [
+          "apiworker",
+          "lambda",
+          1045,
+          165,
+          "API Lambda",
+          "Presign / owner checks"
+        ],
+        [
+          "ddb",
+          "ddb",
+          1380,
+          165,
+          "DynamoDB",
+          "Metadata + owner index"
+        ],
+        [
+          "cloudfront",
+          "cloudfront",
+          40,
+          375,
+          "CloudFront",
+          "HTTPS edge / OAC"
+        ],
+        [
+          "site",
+          "s3",
+          375,
+          375,
+          "S3 portal bucket",
+          "Private static assets"
+        ],
+        [
+          "input",
+          "s3",
+          1045,
+          375,
+          "S3 input bucket",
+          "Versioned incoming/"
+        ],
+        [
+          "guard",
+          "guard",
+          1380,
+          375,
+          "GuardDuty",
+          "Scan + result tag"
+        ],
+        [
+          "worker",
+          "lambda",
+          40,
+          585,
+          "Worker Lambda",
+          "Gate / validate / extract"
+        ],
+        [
+          "sfn",
+          "sfn",
+          375,
+          585,
+          "Step Functions",
+          "Standard workflow"
+        ],
+        [
+          "dispatch",
+          "lambda",
+          710,
+          585,
+          "Dispatcher Lambda",
+          "Starts execution"
+        ],
+        [
+          "intake",
+          "sqs",
+          1045,
+          585,
+          "SQS intake",
+          "90s visibility / 5 receives"
+        ],
+        [
+          "dlq",
+          "sqs",
+          1380,
+          585,
+          "SQS DLQ",
+          "Failed intake events"
+        ],
+        [
+          "textract",
+          "textract",
+          40,
+          795,
+          "Amazon Textract",
+          "Async text detection"
+        ],
+        [
+          "output",
+          "s3",
+          375,
+          795,
+          "S3 output bucket",
+          "Private TXT / JSON"
+        ],
+        [
+          "cw",
+          "cw",
+          1045,
+          795,
+          "CloudWatch",
+          "Logs / metrics / alarms"
+        ],
+        [
+          "sns",
+          "sns",
+          1380,
+          795,
+          "SNS alerts",
+          "Security / failure emails"
+        ]
+      ],
+      [
+        [
+          "M280 218 H375",
+          "sign in",
+          328,
+          202,
+          false
+        ],
+        [
+          "M615 218 H710",
+          "JWT",
+          663,
+          202,
+          false
+        ],
+        [
+          "M950 218 H1045",
+          "invoke",
+          997,
+          202,
+          false
+        ],
+        [
+          "M1285 218 H1380",
+          "state",
+          1332,
+          202,
+          false
+        ],
+        [
+          "M160 272 V375",
+          "UI",
+          190,
+          326,
+          false
+        ],
+        [
+          "M280 428 H375",
+          "OAC",
+          328,
+          413,
+          false
+        ],
+        [
+          "M1165 272 V375",
+          "presign / upload\u00b9",
+          1260,
+          326,
+          false
+        ],
+        [
+          "M1285 428 H1380",
+          "events\u00b2",
+          1332,
+          412,
+          false
+        ],
+        [
+          "M1165 482 V585",
+          "S3 event",
+          1210,
+          536,
+          false
+        ],
+        [
+          "M1045 638 H950",
+          "poll",
+          997,
+          622,
+          false
+        ],
+        [
+          "M710 638 H615",
+          "start",
+          663,
+          622,
+          false
+        ],
+        [
+          "M375 638 H280",
+          "invoke",
+          328,
+          622,
+          false
+        ],
+        [
+          "M1285 638 H1380",
+          "retry limit",
+          1332,
+          622,
+          false
+        ],
+        [
+          "M160 692 V795",
+          "clean only",
+          220,
+          745,
+          false
+        ],
+        [
+          "M280 848 H375",
+          "results\u00b3",
+          328,
+          832,
+          false
+        ],
+        [
+          "M1165 692 V795",
+          "metrics",
+          1210,
+          745,
+          true
+        ],
+        [
+          "M1285 848 H1380",
+          "alarm",
+          1332,
+          832,
+          false
+        ],
+        [
+          "M1500 482 V520 H160 V585",
+          "exact-version scan tag gate",
+          800,
+          509,
+          true
+        ]
+      ],
+      "\u00b9 Direct browser-to-S3 upload via presigned POST. \u00b2 GuardDuty receives S3 events via EventBridge. \u00b3 Worker writes results and updates DynamoDB."
+    ],
+    "processing": [
+      "Document processing | Clean-only workflow",
+      "Readable path from private input to malware scan, validation, extraction and outputs",
+      1330,
+      778,
+      [
+        [
+          "employee",
+          "employee",
+          40,
+          165,
+          "Employee browser",
+          "Upload via presigned POST"
+        ],
+        [
+          "input",
+          "s3",
+          375,
+          165,
+          "S3 input bucket",
+          "Private incoming/"
+        ],
+        [
+          "eb",
+          "eb",
+          710,
+          165,
+          "EventBridge",
+          "Object-created events"
+        ],
+        [
+          "guard",
+          "guard",
+          1045,
+          165,
+          "GuardDuty",
+          "Scan and apply tag"
+        ],
+        [
+          "intake",
+          "sqs",
+          375,
+          375,
+          "SQS intake",
+          "Durable S3 events"
+        ],
+        [
+          "dispatch",
+          "lambda",
+          710,
+          375,
+          "Dispatcher Lambda",
+          "Starts workflow"
+        ],
+        [
+          "sfn",
+          "sfn",
+          1045,
+          375,
+          "Step Functions",
+          "Wait / retry / gate"
+        ],
+        [
+          "worker",
+          "lambda",
+          1045,
+          585,
+          "Worker Lambda",
+          "Validate clean object"
+        ],
+        [
+          "textract",
+          "textract",
+          710,
+          585,
+          "Amazon Textract",
+          "Async OCR"
+        ],
+        [
+          "output",
+          "s3",
+          375,
+          585,
+          "S3 output",
+          "TXT + JSON"
+        ],
+        [
+          "ddb",
+          "ddb",
+          40,
+          585,
+          "DynamoDB",
+          "Terminal status"
+        ]
+      ],
+      [
+        [
+          "M280 218 H375",
+          "POST",
+          328,
+          202,
+          false
+        ],
+        [
+          "M615 218 H710",
+          "event",
+          662,
+          202,
+          false
+        ],
+        [
+          "M950 218 H1045",
+          "scan",
+          997,
+          202,
+          false
+        ],
+        [
+          "M495 272 V375",
+          "event",
+          538,
+          326,
+          false
+        ],
+        [
+          "M615 428 H710",
+          "poll",
+          663,
+          412,
+          false
+        ],
+        [
+          "M950 428 H1045",
+          "start",
+          997,
+          412,
+          false
+        ],
+        [
+          "M1165 272 V375",
+          "scan result tag",
+          1250,
+          326,
+          true
+        ],
+        [
+          "M1165 482 V585",
+          "clean only",
+          1230,
+          536,
+          false
+        ],
+        [
+          "M1045 638 H950",
+          "submit / poll",
+          997,
+          622,
+          false
+        ],
+        [
+          "M710 638 H615",
+          "text\u00b9",
+          663,
+          622,
+          false
+        ],
+        [
+          "M375 638 H280",
+          "status\u00b9",
+          328,
+          622,
+          false
+        ]
+      ],
+      "\u00b9 Worker collects Textract results, writes TXT/JSON, and updates DynamoDB. Non-clean, missing or timed-out scan results fail closed."
+    ],
+    "security": [
+      "Security | Employee identity and storage access",
+      "Separate employee JWT and operator IAM trust boundaries; private S3 storage",
+      1330,
+      778,
+      [
+        [
+          "employee",
+          "employee",
+          40,
+          165,
+          "Employee browser",
+          "Own documents only"
+        ],
+        [
+          "cloudfront",
+          "cloudfront",
+          375,
+          165,
+          "CloudFront",
+          "HTTPS + OAC"
+        ],
+        [
+          "site",
+          "s3",
+          710,
+          165,
+          "S3 site",
+          "Private origin"
+        ],
+        [
+          "cognito",
+          "cognito",
+          40,
+          375,
+          "Cognito",
+          "PKCE S256 / 30m token"
+        ],
+        [
+          "api",
+          "api",
+          375,
+          375,
+          "API Gateway",
+          "JWT scope enforcement"
+        ],
+        [
+          "apiworker",
+          "lambda",
+          710,
+          375,
+          "API Lambda",
+          "Owner checks / presign"
+        ],
+        [
+          "ddb",
+          "ddb",
+          1045,
+          375,
+          "DynamoDB",
+          "OwnerCreatedIndex"
+        ],
+        [
+          "iam",
+          "iam",
+          40,
+          585,
+          "IAM operator",
+          "Separate signed routes"
+        ],
+        [
+          "input",
+          "s3",
+          710,
+          585,
+          "S3 input",
+          "Clean-tag reads only"
+        ],
+        [
+          "guard",
+          "guard",
+          1045,
+          585,
+          "GuardDuty",
+          "Only scanner sets tag"
+        ],
+        [
+          "output",
+          "s3",
+          375,
+          585,
+          "S3 output",
+          "Private authorized results"
+        ]
+      ],
+      [
+        [
+          "M280 218 H375",
+          "HTTPS",
+          328,
+          202,
+          false
+        ],
+        [
+          "M615 218 H710",
+          "OAC",
+          663,
+          202,
+          false
+        ],
+        [
+          "M160 272 V375",
+          "login",
+          195,
+          326,
+          false
+        ],
+        [
+          "M280 428 H375",
+          "JWT",
+          328,
+          412,
+          false
+        ],
+        [
+          "M615 428 H710",
+          "invoke",
+          663,
+          412,
+          false
+        ],
+        [
+          "M950 428 H1045",
+          "owner",
+          997,
+          412,
+          false
+        ],
+        [
+          "M280 638 H330 V482 H375",
+          "SigV4",
+          305,
+          552,
+          false
+        ],
+        [
+          "M830 482 V585",
+          "presign",
+          884,
+          536,
+          false
+        ],
+        [
+          "M950 638 H1045",
+          "scan",
+          997,
+          622,
+          false
+        ],
+        [
+          "M710 428 H665 V540 H495 V585",
+          "results",
+          585,
+          528,
+          false
+        ]
+      ],
+      "API derives owner from Cognito sub; the list and detail/results/source endpoints enforce ownership. Blocked objects denied access."
+    ],
+    "reliability": [
+      "Reliability | Failure recovery and alerts",
+      "Distinguish source-queue redrive from application retry and dedicated incident notifications",
+      1330,
+      778,
+      [
+        [
+          "input",
+          "s3",
+          40,
+          165,
+          "S3 input",
+          "Object event"
+        ],
+        [
+          "intake",
+          "sqs",
+          375,
+          165,
+          "SQS intake",
+          "90s visibility"
+        ],
+        [
+          "dispatch",
+          "lambda",
+          710,
+          165,
+          "Dispatcher Lambda",
+          "Fault injection switch"
+        ],
+        [
+          "sfn",
+          "sfn",
+          1045,
+          165,
+          "Step Functions",
+          "Retries / execution state"
+        ],
+        [
+          "dlq",
+          "sqs",
+          375,
+          375,
+          "SQS DLQ",
+          "After receive threshold"
+        ],
+        [
+          "worker",
+          "lambda",
+          1045,
+          375,
+          "Worker Lambda",
+          "Workflow fault switch"
+        ],
+        [
+          "cw",
+          "cw",
+          710,
+          585,
+          "CloudWatch",
+          "4 alarms + logs"
+        ],
+        [
+          "sns",
+          "sns",
+          1045,
+          585,
+          "SNS alerts",
+          "Email notifications"
+        ],
+        [
+          "cfn",
+          "cfn",
+          40,
+          375,
+          "CloudFormation",
+          "Reset flags before redrive"
+        ],
+        [
+          "ddb",
+          "ddb",
+          375,
+          585,
+          "DynamoDB",
+          "Retryable / attempt status"
+        ]
+      ],
+      [
+        [
+          "M280 218 H375",
+          "event",
+          328,
+          202,
+          false
+        ],
+        [
+          "M615 218 H710",
+          "receive",
+          663,
+          202,
+          false
+        ],
+        [
+          "M950 218 H1045",
+          "start",
+          997,
+          202,
+          false
+        ],
+        [
+          "M495 272 V375",
+          "max receives",
+          580,
+          326,
+          false
+        ],
+        [
+          "M375 440 H325 V310 H375 V272",
+          "redrive",
+          284,
+          320,
+          true
+        ],
+        [
+          "M280 428 H375",
+          "repair first",
+          328,
+          412,
+          false
+        ],
+        [
+          "M1165 272 V375",
+          "invoke",
+          1215,
+          326,
+          false
+        ],
+        [
+          "M1165 482 V515 H830 V585",
+          "failure metrics",
+          1000,
+          505,
+          true
+        ],
+        [
+          "M615 428 H830 V585",
+          "DLQ metric",
+          723,
+          419,
+          true
+        ],
+        [
+          "M950 638 H1045",
+          "alarm",
+          997,
+          622,
+          false
+        ],
+        [
+          "M1045 428 H992 V550 H495 V585",
+          "persist failure",
+          760,
+          540,
+          false
+        ],
+        [
+          "M615 638 H710",
+          "status",
+          663,
+          622,
+          true
+        ]
+      ],
+      "Redrive only after repairing dispatcher fault. Application retry creates a new attempt only for retryable workflow failures."
+    ]
+  },
+  "serviceDetails": {
+    "employee": [
+      "Employee browser",
+      "Signs in with a synthetic employee identity; submits PDF/JPEG/PNG and views own records."
+    ],
+    "cloudfront": [
+      "Amazon CloudFront",
+      "Global HTTPS edge for the portal. Origin Access Control signs requests to the private S3 origin."
+    ],
+    "site": [
+      "Amazon S3 \u2022 portal",
+      "Private site bucket containing static HTML, CSS, JavaScript and AITS branding. Not public S3 website hosting."
+    ],
+    "cognito": [
+      "Amazon Cognito",
+      "Admin-provisioned user pool, hosted sign-in, authorization code with PKCE S256; access token and dedicated scope."
+    ],
+    "api": [
+      "Amazon API Gateway",
+      "HTTP API; JWT portal routes and separate IAM-authenticated operator routes."
+    ],
+    "apiworker": [
+      "AWS Lambda \u2022 API",
+      "Validates requests, derives owner, creates metadata, issues presigned uploads and authorized result URLs."
+    ],
+    "ddb": [
+      "Amazon DynamoDB",
+      "Document status, attempt, scan state, result metadata, and owner-created index."
+    ],
+    "input": [
+      "Amazon S3 \u2022 input",
+      "Private incoming/ bucket; versioned storage; scan-result tagging and tag-based read denial."
+    ],
+    "guard": [
+      "Amazon GuardDuty",
+      "Standalone Malware Protection for S3: scans new objects under incoming/, applies result tag."
+    ],
+    "eb": [
+      "Amazon EventBridge",
+      "S3 object-created events used by GuardDuty malware protection."
+    ],
+    "intake": [
+      "Amazon SQS \u2022 intake",
+      "Durable intake events. Visibility timeout 90 seconds, maxReceiveCount 5."
+    ],
+    "dispatch": [
+      "AWS Lambda \u2022 dispatcher",
+      "Consumes intake events and starts the workflow. Controlled fault switch tests SQS recovery."
+    ],
+    "sfn": [
+      "AWS Step Functions",
+      "Standard state machine: wait for scan result, fail closed, validate and orchestrate Textract, finalize state."
+    ],
+    "worker": [
+      "AWS Lambda \u2022 worker",
+      "Reads exact-version scan tag, validates clean input, submits/polls Textract, writes outputs and metadata."
+    ],
+    "textract": [
+      "Amazon Textract",
+      "Asynchronous text detection for valid, clean documents."
+    ],
+    "output": [
+      "Amazon S3 \u2022 output",
+      "Private result JSON/TXT and deployment template staging. Completed outputs accessible via authorized URLs."
+    ],
+    "dlq": [
+      "Amazon SQS \u2022 DLQ",
+      "Retains failed intake messages after receive threshold; operator redrive after repair."
+    ],
+    "cw": [
+      "Amazon CloudWatch",
+      "Metrics, alarms and seven-day application log retention; workflow failures, timeout, queue age, DLQ visible."
+    ],
+    "sns": [
+      "Amazon SNS",
+      "Application-specific failure/security notifications and aggregate CloudWatch alarm emails."
+    ],
+    "iam": [
+      "AWS IAM",
+      "Scoped execution roles and signed operator routes; distinct from employee JWT access."
+    ],
+    "cfn": [
+      "AWS CloudFormation",
+      "Infrastructure as code; deploys and upgrades same stack; controlled flags configured via stack parameters."
+    ]
+  }
+}

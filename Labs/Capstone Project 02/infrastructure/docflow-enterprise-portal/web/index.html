@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>AITS DocFlow | Document workspace</title>
+  <link rel="icon" href="aits-logo.webp" type="image/webp">
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <section id="loginView" class="login-layout">
+    <div class="login-brand">
+      <img src="aits-logo.webp" alt="Awesome IT Support" class="login-logo">
+    </div>
+    <div class="login-content">
+      <div class="login-card">
+        <p class="kicker">AITS · DOCFLOW</p>
+        <h1>Document workspace</h1>
+        <p>Sign in with your AITS employee account to submit and manage business documents.</p>
+        <button class="primary wide" id="signInButton" type="button">Sign in</button>
+        <p id="loginMessage" class="inline-note" role="status"></p>
+        <p class="small muted">Contact your AITS administrator if you need access.</p>
+      </div>
+    </div>
+  </section>
+
+  <div id="workspace" hidden>
+    <header class="topbar">
+      <a href="/" class="brand" aria-label="AITS DocFlow home"><img src="aits-logo.webp" alt="AITS"><span><strong>DocFlow</strong><small>Awesome IT Support</small></span></a>
+      <div class="header-actions">
+        <div class="account"><span class="avatar" id="avatar">A</span><span id="accountName"></span></div>
+        <button type="button" class="header-button" id="signOutButton">Sign out</button>
+      </div>
+    </header>
+    <div class="app-layout">
+      <aside class="sidebar">
+        <div class="nav-label">WORKSPACE</div>
+        <button type="button" class="nav-item active" id="documentsNav"><span class="nav-mark">▤</span> Documents</button>
+        <button type="button" class="nav-item" id="uploadNav"><span class="nav-mark">＋</span> Upload document</button>
+        <div class="sidebar-signature"><span>by</span><strong>SRKN</strong></div>
+        <div class="sidebar-bottom"><span class="security-dot"></span> Secure employee access</div>
+      </aside>
+      <main class="main">
+        <div class="page-heading">
+          <div><h1>Documents</h1><p>Upload, track and review your business documents.</p></div>
+          <button type="button" class="primary" id="uploadButton"><span aria-hidden="true">＋</span> Upload document</button>
+        </div>
+        <div class="metrics" aria-label="Document counts">
+          <article class="metric"><span>Documents</span><strong id="countAll">0</strong><small>Loaded submissions</small></article>
+          <article class="metric"><span>In progress</span><strong id="countProgress">0</strong><small>Upload, scan or extraction</small></article>
+          <article class="metric"><span>Completed</span><strong id="countCompleted" class="green">0</strong><small>Results available</small></article>
+          <article class="metric"><span>Failed / blocked</span><strong id="countFailed" class="red">0</strong><small>Requires attention</small></article>
+        </div>
+        <div id="notice" class="notice" role="status" hidden></div>
+        <section class="document-card" aria-label="Your documents">
+          <div class="table-head">
+            <div><h2>Your documents</h2><p id="recordCount" class="muted">Loading…</p></div>
+            <div class="table-actions">
+              <label class="sr-only" for="searchInput">Search filenames</label>
+              <input id="searchInput" type="search" placeholder="Search files…">
+              <label class="sr-only" for="statusFilter">Filter status</label>
+              <select id="statusFilter"><option value="all">All statuses</option><option value="progress">In progress</option><option value="completed">Completed</option><option value="failed">Failed / blocked</option></select>
+              <button type="button" class="secondary" id="refreshButton">Refresh</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Document</th><th>Submitted</th><th>Status</th><th>Security scan</th><th>Pages</th><th> </th></tr></thead>
+              <tbody id="documentRows"></tbody>
+            </table>
+            <div id="emptyState" class="empty-state" hidden>
+              <div class="empty-icon" aria-hidden="true">▤</div>
+              <h3 id="emptyTitle">No documents yet</h3>
+              <p id="emptyMessage">Upload a purchase order, receipt, invoice or report to get started.</p>
+              <button type="button" class="secondary" id="emptyUpload">Upload document</button>
+            </div>
+          </div>
+          <div class="table-footer">
+            <span id="refreshLabel"> </span>
+            <button id="loadMore" type="button" class="secondary" hidden>Load more</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="uploadDialog" class="upload-dialog">
+    <div class="dialog-head"><div><h2>Upload document</h2><p class="muted">PDF, PNG or JPEG · up to 10 MB</p></div><button type="button" id="closeUpload" class="icon-button" aria-label="Close upload">×</button></div>
+    <form id="uploadForm">
+      <label for="fileInput" id="dropZone" class="drop-zone">
+        <span class="upload-icon" aria-hidden="true">↑</span>
+        <strong id="fileTitle">Choose a file or drag it here</strong>
+        <span id="fileInfo">PDF, image or scanned document</span>
+        <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg" class="file-input">
+      </label>
+      <p id="uploadMessage" class="inline-note" role="status">Files are screened for malware before processing.</p>
+      <div class="dialog-actions"><button type="button" class="secondary" id="cancelUpload">Cancel</button><button type="submit" class="primary" id="submitFile" disabled>Submit document</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDialog" class="detail-dialog">
+    <div class="dialog-head detail-top">
+      <div><p class="kicker">DOCUMENT DETAILS</p><h2 id="detailName">Document</h2><span id="detailDocId" class="muted small"></span></div>
+      <button type="button" id="closeDetail" class="icon-button" aria-label="Close details">×</button>
+    </div>
+    <div class="detail-body">
+      <div id="detailStatusPanel" class="detail-banner"></div>
+      <dl id="detailMetadata" class="metadata"></dl>
+      <div id="detailActions" class="detail-actions"></div>
+      <p id="detailMessage" class="inline-note" role="status"></p>
+      <section id="resultSection" class="result-section" hidden>
+        <div class="result-heading"><div><h3>Extracted text</h3><p id="resultSummary" class="muted small"></p></div><button type="button" class="secondary" id="copyText">Copy text</button></div>
+        <div class="result-tools"><label for="pageFilter">Page</label><select id="pageFilter"><option value="all">All pages</option></select><label for="resultSearch" class="sr-only">Find extracted text</label><input type="search" id="resultSearch" placeholder="Find text…"></div>
+        <div class="result-pages" id="resultPages"></div>
+      </section>
+    </div>
+  </dialog>
+  <noscript><p class="noscript">JavaScript is required for secure sign-in and document management.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,1367 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'Capstone 02 - DocFlow Enterprise | IAM-authenticated serverless document processing with GuardDuty scan gate'
+Parameters:
+  DeploymentName:
+    Type: String
+    Default: docflow-enterprise
+    AllowedPattern: '^[a-z][a-z0-9-]{2,23}$'
+    ConstraintDescription: Use 3-24 lowercase letters, numbers, and hyphens.
+  AlertEmail:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Optional SNS email address; confirm subscription before failure tests.
+  InjectDispatcherFailure:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Test only. Forces SQS dispatch failure to demonstrate DLQ redrive.
+  InjectWorkflowFailure:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Test only. Forces workflow failure after valid document checks.
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+Resources:
+  IntakeDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${DeploymentName}-intake-dlq'
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+      RedriveAllowPolicy:
+        redrivePermission: byQueue
+        sourceQueueArns:
+          - !Sub 'arn:${AWS::Partition}:sqs:${AWS::Region}:${AWS::AccountId}:${DeploymentName}-intake'
+  IntakeQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub '${DeploymentName}-intake'
+      VisibilityTimeout: 90
+      MessageRetentionPeriod: 345600
+      ReceiveMessageWaitTimeSeconds: 20
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt IntakeDLQ.Arn
+        maxReceiveCount: 5
+  IntakeQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref IntakeQueue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowIntakeBucketOnly
+            Effect: Allow
+            Principal: {Service: s3.amazonaws.com}
+            Action: sqs:SendMessage
+            Resource: !GetAtt IntakeQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:s3:::${DeploymentName}-${AWS::AccountId}-${AWS::Region}-input'
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+  InputBucket:
+    Type: AWS::S3::Bucket
+    DependsOn: IntakeQueuePolicy
+    Properties:
+      BucketName: !Sub '${DeploymentName}-${AWS::AccountId}-${AWS::Region}-input'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: PortfolioSafetyNet
+            Status: Enabled
+            ExpirationInDays: 14
+            NoncurrentVersionExpiration: {NoncurrentDays: 14}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+          - Id: ExpiredDeleteMarkers
+            Status: Enabled
+            ExpiredObjectDeleteMarker: true
+      NotificationConfiguration:
+        EventBridgeConfiguration: {EventBridgeEnabled: true}
+        QueueConfigurations:
+          - Event: s3:ObjectCreated:*
+            Queue: !GetAtt IntakeQueue.Arn
+            Filter:
+              S3Key:
+                Rules:
+                  - Name: prefix
+                    Value: incoming/
+  OutputBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub '${DeploymentName}-${AWS::AccountId}-${AWS::Region}-output'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: PortfolioSafetyNet
+            Status: Enabled
+            ExpirationInDays: 14
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+  InputBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref InputBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt InputBucket.Arn, !Sub '${InputBucket.Arn}/*']
+            Condition:
+              Bool: {aws:SecureTransport: 'false'}
+          - Sid: DenyReadUnlessMalwareScanClean
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:GetObject, s3:GetObjectVersion]
+            Resource: !Sub '${InputBucket.Arn}/incoming/*'
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !GetAtt MalwareScanRole.Arn
+              StringNotEquals:
+                s3:ExistingObjectTag/GuardDutyMalwareScanStatus: NO_THREATS_FOUND
+          - Sid: OnlyScannerCanChangeIntakeTags
+            Effect: Deny
+            Principal: '*'
+            Action: [s3:PutObjectTagging, s3:PutObjectVersionTagging, s3:DeleteObjectTagging, s3:DeleteObjectVersionTagging]
+            Resource: !Sub '${InputBucket.Arn}/incoming/*'
+            Condition:
+              ArnNotEquals:
+                aws:PrincipalArn: !GetAtt MalwareScanRole.Arn
+          - Sid: DenyClientSuppliedScanTag
+            Effect: Deny
+            Principal: '*'
+            Action: s3:PutObject
+            Resource: !Sub '${InputBucket.Arn}/incoming/*'
+            Condition:
+              ForAnyValue:StringEquals:
+                s3:RequestObjectTagKeys: GuardDutyMalwareScanStatus
+  MalwareScanRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: malware-protection-plan.guardduty.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ScanDocFlowIntake
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: AllowManagedRuleToSendS3EventsToGuardDuty
+                Effect: Allow
+                Action: [events:PutRule, events:DeleteRule, events:PutTargets, events:RemoveTargets]
+                Resource: !Sub 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*'
+                Condition:
+                  StringLike: {events:ManagedBy: malware-protection-plan.guardduty.amazonaws.com}
+              - Sid: AllowGuardDutyToMonitorEventBridgeManagedRule
+                Effect: Allow
+                Action: [events:DescribeRule, events:ListTargetsByRule]
+                Resource: !Sub 'arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:rule/DO-NOT-DELETE-AmazonGuardDutyMalwareProtectionS3*'
+              - Sid: AllowPostScanTag
+                Effect: Allow
+                Action: [s3:PutObjectTagging, s3:GetObjectTagging, s3:PutObjectVersionTagging, s3:GetObjectVersionTagging]
+                Resource: [!Sub '${InputBucket.Arn}/incoming/*', !Sub '${InputBucket.Arn}/malware-protection-resource-validation-object']
+              - Sid: AllowEnableS3EventBridgeEvents
+                Effect: Allow
+                Action: [s3:PutBucketNotification, s3:GetBucketNotification]
+                Resource: !GetAtt InputBucket.Arn
+              - Sid: AllowPutValidationObject
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${InputBucket.Arn}/malware-protection-resource-validation-object'
+              - Sid: AllowCheckBucketOwnership
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt InputBucket.Arn
+              - Sid: AllowMalwareScan
+                Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: [!Sub '${InputBucket.Arn}/incoming/*', !Sub '${InputBucket.Arn}/malware-protection-resource-validation-object']
+  MalwareProtectionPlan:
+    Type: AWS::GuardDuty::MalwareProtectionPlan
+    DependsOn: InputBucketPolicy
+    Properties:
+      Role: !GetAtt MalwareScanRole.Arn
+      ProtectedResource:
+        S3Bucket:
+          BucketName: !Ref InputBucket
+          ObjectPrefixes: [incoming/]
+      Actions:
+        Tagging:
+          Status: ENABLED
+      Tags:
+        - {Key: Project, Value: !Ref DeploymentName}
+  OutputBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref OutputBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt OutputBucket.Arn, !Sub '${OutputBucket.Arn}/*']
+            Condition:
+              Bool: {aws:SecureTransport: 'false'}
+  Documents:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${DeploymentName}-documents'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: documentId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: documentId, KeyType: HASH}
+      SSESpecification: {SSEEnabled: true, SSEType: KMS}
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub '${DeploymentName}-alerts'
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref Alerts
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+  AlertTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Alerts]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: [sns:GetTopicAttributes, sns:SetTopicAttributes, sns:AddPermission, sns:RemovePermission, sns:DeleteTopic, sns:Subscribe, sns:ListSubscriptionsByTopic, sns:Publish]
+            Resource: !Ref Alerts
+          - Sid: AllowProjectAlarms
+            Effect: Allow
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Action: sns:Publish
+            Resource: !Ref Alerts
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:${DeploymentName}-*'
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DeploymentName}-api'
+      RetentionInDays: 7
+  DispatcherLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DeploymentName}-dispatcher'
+      RetentionInDays: 7
+  WorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${DeploymentName}-worker'
+      RetentionInDays: 7
+  HttpAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/apigateway/${DeploymentName}'
+      RetentionInDays: 7
+  WorkflowLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/vendedlogs/states/${DeploymentName}'
+      RetentionInDays: 7
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DocFlowApi
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ApiLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !GetAtt Documents.Arn
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub '${OutputBucket.Arn}/results/*'
+              - Effect: Allow
+                Action: sqs:SendMessage
+                Resource: !GetAtt IntakeQueue.Arn
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DocFlowWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt WorkerLogs.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Documents.Arn
+              - Effect: Allow
+                Action: [s3:GetObjectTagging, s3:GetObjectVersionTagging]
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+              - Effect: Allow
+                Action: [s3:GetObject, s3:GetObjectVersion]
+                Resource: !Sub '${InputBucket.Arn}/incoming/*'
+                Condition:
+                  StringEquals:
+                    s3:ExistingObjectTag/GuardDutyMalwareScanStatus: NO_THREATS_FOUND
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub '${OutputBucket.Arn}/results/*'
+              - Effect: Allow
+                Action: [textract:StartDocumentTextDetection, textract:GetDocumentTextDetection]
+                Resource: '*'
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Alerts
+  ApiFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${DeploymentName}-api'
+      Role: !GetAtt ApiRole.Arn
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Documents
+          INPUT_BUCKET: !Ref InputBucket
+          OUTPUT_BUCKET: !Ref OutputBucket
+          QUEUE_URL: !Ref IntakeQueue
+      Code:
+        ZipFile: |
+          import base64
+          import datetime
+          import json
+          import os
+          import re
+          import uuid
+          from decimal import Decimal
+
+          import boto3
+          from botocore.config import Config
+
+          REGION = os.environ.get("AWS_REGION", "us-east-1")
+          TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
+          S3 = boto3.client("s3", region_name=REGION, config=Config(signature_version="s3v4"))
+          SQS = boto3.client("sqs")
+          INPUT = os.environ["INPUT_BUCKET"]
+          OUTPUT = os.environ["OUTPUT_BUCKET"]
+          QUEUE = os.environ["QUEUE_URL"]
+          MAX_BYTES = 10 * 1024 * 1024
+          MAX_ATTEMPTS = 3
+          URL_TTL = 300
+          TYPES = {"application/pdf": (".pdf",), "image/png": (".png",),
+                   "image/jpeg": (".jpg", ".jpeg")}
+          DOC_ID = re.compile(r"^[0-9a-f]{32}$")
+          SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$")
+
+
+          def now():
+              return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+          def response(code, data):
+              return {"statusCode": code, "headers": {"Content-Type": "application/json",
+                                                       "Cache-Control": "no-store"},
+                      "body": json.dumps(data, default=lambda x: int(x) if isinstance(x, Decimal) else str(x))}
+
+
+          def owner(event):
+              # Use stable IAM principal ID (not temporary assumed-role session name).
+              iam = event.get("requestContext", {}).get("authorizer", {}).get("iam", {})
+              account = iam.get("accountId")
+              uid = iam.get("userId") or iam.get("callerId")
+              arn = iam.get("userArn")
+              if account and uid:
+                  return account + ":" + uid.split(":", 1)[0]
+              if arn:
+                  return arn.rsplit("/", 1)[0] if ":assumed-role/" in arn else arn
+              return None
+
+
+          def submit(event, principal):
+              try:
+                  raw = event.get("body") or "{}"
+                  if event.get("isBase64Encoded"):
+                      raw = base64.b64decode(raw).decode("utf-8")
+                  body = json.loads(raw)
+                  name, mime, size = body["filename"], body["contentType"], body["sizeBytes"]
+                  if (not isinstance(name, str) or not SAFE_NAME.fullmatch(name)
+                          or mime not in TYPES or not name.lower().endswith(TYPES[mime])
+                          or type(size) is not int or not 1 <= size <= MAX_BYTES):
+                      raise ValueError()
+              except (KeyError, TypeError, ValueError, UnicodeError):
+                  return response(400, {"message": "Provide filename, matching PDF/PNG/JPEG contentType, and integer sizeBytes (1 to 10485760)."})
+              doc = uuid.uuid4().hex
+              key = "incoming/" + doc + "/" + name
+              upload = S3.generate_presigned_post(
+                  Bucket=INPUT, Key=key,
+                  Fields={"Content-Type": mime},
+                  Conditions=[{"Content-Type": mime}, ["content-length-range", 1, MAX_BYTES]],
+                  ExpiresIn=URL_TTL)
+              stamp = now()
+              TABLE.put_item(Item={"documentId": doc, "owner": principal, "filename": name,
+                                   "contentType": mime, "sizeBytes": size, "uploadKey": key,
+                                   "status": "PENDING_UPLOAD", "attempt": 0,
+                                   "createdAt": stamp, "updatedAt": stamp},
+                             ConditionExpression="attribute_not_exists(documentId)")
+              return response(201, {"documentId": doc, "status": "PENDING_UPLOAD",
+                                    "upload": {**upload, "expiresIn": URL_TTL}})
+
+
+          def handler(event, context):
+              principal = owner(event)
+              if not principal:
+                  return response(403, {"message": "IAM-authenticated principal required."})
+              route = event.get("routeKey")
+              if route == "POST /documents":
+                  return submit(event, principal)
+              doc = (event.get("pathParameters") or {}).get("id", "")
+              if not DOC_ID.fullmatch(doc):
+                  return response(404, {"message": "Document not found."})
+              item = TABLE.get_item(Key={"documentId": doc}, ConsistentRead=True).get("Item")
+              if not item or item["owner"] != principal:
+                  return response(404, {"message": "Document not found."})
+              if route == "GET /documents/{id}":
+                  visible = ("documentId", "filename", "contentType", "sizeBytes", "status",
+                             "attempt", "createdAt", "updatedAt", "completedAt",
+                             "pageCount", "lineCount", "scanStatus", "failureCode", "failureStage", "retryable")
+                  return response(200, {k: item[k] for k in visible if k in item})
+              if route == "GET /documents/{id}/results":
+                  if item["status"] != "COMPLETED":
+                      return response(409, {"message": "Results are not ready.", "status": item["status"]})
+                  url = S3.generate_presigned_url("get_object",
+                           Params={"Bucket": OUTPUT, "Key": item["resultKey"],
+                                   "ResponseContentType": "application/json"}, ExpiresIn=URL_TTL)
+                  return response(200, {"documentId": doc, "downloadUrl": url, "expiresIn": URL_TTL})
+              if route == "POST /documents/{id}/retry":
+                  attempt = int(item["attempt"])
+                  if (item["status"] != "FAILED" or not item.get("retryable")
+                          or not item.get("versionId") or attempt >= MAX_ATTEMPTS):
+                      return response(409, {"message": "This document is not eligible for retry.",
+                                            "status": item["status"]})
+                  SQS.send_message(QueueUrl=QUEUE, MessageBody=json.dumps({
+                      "kind": "retry", "documentId": doc, "versionId": item["versionId"],
+                      "attempt": attempt + 1}))
+                  return response(202, {"documentId": doc, "retryRequested": True,
+                                        "nextAttempt": attempt + 1})
+              return response(404, {"message": "Route not found."})
+  WorkerFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: MalwareProtectionPlan
+    Properties:
+      FunctionName: !Sub '${DeploymentName}-worker'
+      Role: !GetAtt WorkerRole.Arn
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 90
+      MemorySize: 512
+      Environment:
+        Variables:
+          TABLE: !Ref Documents
+          INPUT_BUCKET: !Ref InputBucket
+          OUTPUT_BUCKET: !Ref OutputBucket
+          ALERTS_TOPIC: !Ref Alerts
+          INJECT_WORKFLOW_FAILURE: !Ref InjectWorkflowFailure
+      Code:
+        ZipFile: |
+          import datetime
+          import json
+          import os
+
+          import boto3
+          from botocore.exceptions import ClientError
+
+          TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
+          S3 = boto3.client("s3")
+          TEXTRACT = boto3.client("textract")
+          SNS = boto3.client("sns")
+          INPUT = os.environ["INPUT_BUCKET"]
+          OUTPUT = os.environ["OUTPUT_BUCKET"]
+          ALERTS = os.environ["ALERTS_TOPIC"]
+          MAX_BYTES = 10 * 1024 * 1024
+          MAX_LINES = 25000
+          RETRY_CODES = {"ThrottlingException", "ProvisionedThroughputExceededException",
+                         "LimitExceededException", "InternalServerError", "InternalServerErrorException",
+                         "ServiceUnavailable", "ServiceUnavailableException",
+                         "RequestLimitExceeded", "TooManyRequestsException"}
+          PERMANENT_TEXTRACT = {"BadDocumentException", "UnsupportedDocumentException",
+                                "DocumentTooLargeException", "InvalidParameterException"}
+          PERMANENT_FAILURE = {"ValidationFailure", "PermanentTextractError", "ResultLimitExceeded",
+                               "MalwareDetected", "MalwareScanUnsupported"}
+          SCAN_TAG = "GuardDutyMalwareScanStatus"
+          SCAN_RESULTS = {"NO_THREATS_FOUND", "THREATS_FOUND", "UNSUPPORTED", "ACCESS_DENIED", "FAILED"}
+
+
+          class ValidationFailure(Exception):
+              pass
+
+
+          class MalwareScanNotClean(Exception):
+              pass
+
+
+          class PermanentTextractError(Exception):
+              pass
+
+
+          class RetryableError(Exception):
+              pass
+
+
+          class InjectedFailure(Exception):
+              pass
+
+
+          class ResultLimitExceeded(Exception):
+              pass
+
+
+          def now():
+              return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+          def read(doc):
+              return TABLE.get_item(Key={"documentId": doc}, ConsistentRead=True).get("Item")
+
+
+          def current(data):
+              item = read(data["documentId"])
+              if (not item or int(item["attempt"]) != int(data["attempt"])
+                      or item.get("versionId") != data["versionId"]):
+                  raise RuntimeError("Stale or unknown workflow attempt")
+              return item
+
+
+          def processing_update(data, expression, values):
+              TABLE.update_item(Key={"documentId":data["documentId"]},
+                  UpdateExpression=expression,
+                  ConditionExpression="attempt=:a AND versionId=:v AND #s=:processing",
+                  ExpressionAttributeNames={"#s":"status"},
+                  ExpressionAttributeValues={**values, ":a":int(data["attempt"]),
+                                            ":v":data["versionId"], ":processing":"PROCESSING"})
+
+
+          def read_scan_status(item):
+              # Query the immutable uploaded version, never the latest object at this key.
+              tags = S3.get_object_tagging(Bucket=INPUT, Key=item["uploadKey"],
+                                           VersionId=item["versionId"])["TagSet"]
+              for tag in tags:
+                  if tag["Key"] == SCAN_TAG:
+                      return tag["Value"] if tag["Value"] in SCAN_RESULTS else "UNRECOGNIZED"
+              return "PENDING"
+
+
+          def check_scan(data):
+              item = current(data)
+              if item["status"] != "QUEUED":
+                  raise RuntimeError("Document is no longer awaiting its scan")
+              scan = read_scan_status(item)
+              if item.get("scanStatus") != scan:
+                  TABLE.update_item(Key={"documentId": data["documentId"]},
+                      UpdateExpression="SET scanStatus=:scan, updatedAt=:t",
+                      ConditionExpression="attempt=:a AND versionId=:v AND #s=:q",
+                      ExpressionAttributeNames={"#s":"status"},
+                      ExpressionAttributeValues={":scan":scan,":t":now(),":a":int(data["attempt"]),
+                                                 ":v":data["versionId"],":q":"QUEUED"})
+                  print(json.dumps({"event":"malware_scan_status", "documentId":data["documentId"],
+                                    "attempt":data["attempt"], "scanStatus":scan}))
+              return {**data, "scanStatus":scan, "scanPollCount":int(data.get("scanPollCount",0))+1}
+
+
+          def validate(item):
+              obj = {"Bucket":INPUT, "Key":item["uploadKey"], "VersionId":item["versionId"]}
+              head = S3.head_object(**obj)
+              length = head["ContentLength"]
+              if not 1 <= length <= MAX_BYTES or length != int(item["sizeBytes"]):
+                  raise ValidationFailure("Document byte length is outside the declared limit")
+              mime = item["contentType"]
+              if head.get("ContentType") != mime:
+                  raise ValidationFailure("Uploaded Content-Type does not match the submission")
+              stream = S3.get_object(**obj, Range="bytes=0-15")["Body"]
+              try:
+                  header = stream.read()
+              finally:
+                  stream.close()
+              matching = ((mime == "application/pdf" and header.startswith(b"%PDF-")) or
+                          (mime == "image/png" and header.startswith(b"\x89PNG\r\n\x1a\n")) or
+                          (mime == "image/jpeg" and header.startswith(b"\xff\xd8\xff")))
+              if not matching:
+                  raise ValidationFailure("File signature does not match the declared document type")
+
+
+          def start(data):
+              item = current(data)
+              if item["status"] not in ("QUEUED", "PROCESSING"):
+                  raise RuntimeError("Document is no longer queued or processing")
+              # Defense in depth: recheck the actual S3 tag before any document read or Textract call.
+              if read_scan_status(item) != "NO_THREATS_FOUND":
+                  raise MalwareScanNotClean("Document has no clean scan result")
+              TABLE.update_item(Key={"documentId":data["documentId"]},
+                  UpdateExpression="SET #s=:processing, updatedAt=:t",
+                  ConditionExpression="attempt=:a AND versionId=:v AND #s IN (:queued,:processing)",
+                  ExpressionAttributeNames={"#s":"status"},
+                  ExpressionAttributeValues={":a":int(data["attempt"]),":v":data["versionId"],
+                                             ":queued":"QUEUED",":processing":"PROCESSING",":t":now()})
+              print(json.dumps({"event":"document_processing","documentId":data["documentId"],"attempt":data["attempt"]}))
+              if item.get("jobId"):
+                  job = item["jobId"]
+              else:
+                  validate(item)
+                  if os.environ.get("INJECT_WORKFLOW_FAILURE") == "true":
+                      raise InjectedFailure("Controlled workflow failure after validation")
+                  token = f'{data["documentId"]}-a{data["attempt"]}'
+                  try:
+                      job = TEXTRACT.start_document_text_detection(
+                          DocumentLocation={"S3Object":{"Bucket":INPUT, "Name":item["uploadKey"],
+                                                         "Version":data["versionId"]}},
+                          ClientRequestToken=token)["JobId"]
+                  except ClientError as e:
+                      code = e.response["Error"]["Code"]
+                      if code in PERMANENT_TEXTRACT:
+                          raise PermanentTextractError(code) from None
+                      raise
+                  processing_update(data, "SET jobId=:j, updatedAt=:t", {":j":job,":t":now()})
+              print(json.dumps({"event":"textract_started", "documentId":data["documentId"],
+                                "attempt":data["attempt"]}))
+              return {**data, "jobId":job, "pollCount":0}
+
+
+          def poll(data):
+              result = TEXTRACT.get_document_text_detection(JobId=data["jobId"], MaxResults=1)
+              return {**data, "textractStatus":result["JobStatus"],
+                      "pollCount":int(data["pollCount"])+1}
+
+
+          def finish(data, context):
+              item = current(data)
+              if item["status"] == "COMPLETED":
+                  return {"documentId":data["documentId"], "status":"COMPLETED", "attempt":data["attempt"]}
+              if item["status"] != "PROCESSING":
+                  raise RuntimeError("Document is no longer processing")
+              lines = []
+              token = None
+              page_count = 0
+              while True:
+                  if context.get_remaining_time_in_millis() < 5000:
+                      raise RetryableError("Result retrieval exceeded the invocation time budget")
+                  request = {"JobId":data["jobId"], "MaxResults":1000}
+                  if token:
+                      request["NextToken"] = token
+                  result = TEXTRACT.get_document_text_detection(**request)
+                  if result["JobStatus"] != "SUCCEEDED":
+                      raise RetryableError("Textract result is not complete")
+                  page_count = max(page_count, int(result.get("DocumentMetadata", {}).get("Pages", 0)))
+                  for block in result.get("Blocks", []):
+                      if block.get("BlockType") == "LINE":
+                          lines.append({"page":int(block.get("Page", 1)), "text":block["Text"],
+                                        "confidence":round(float(block.get("Confidence", 0)), 2)})
+                          if len(lines) > MAX_LINES:
+                              raise ResultLimitExceeded("Line limit for portfolio deployment exceeded")
+                  token = result.get("NextToken")
+                  if not token:
+                      break
+              key = f'results/{data["documentId"]}/attempt-{data["attempt"]}.json'
+              output = {"documentId":data["documentId"], "attempt":int(data["attempt"]),
+                        "pageCount":page_count, "lineCount":len(lines), "lines":lines,
+                        "text":"\n".join(line["text"] for line in lines)}
+              S3.put_object(Bucket=OUTPUT, Key=key, Body=json.dumps(output, ensure_ascii=False).encode(),
+                            ContentType="application/json")
+              processing_update(data, ("SET #s=:done, resultKey=:k, pageCount=:p, lineCount=:l, "
+                                       "completedAt=:t, updatedAt=:t"),
+                                {":done":"COMPLETED",":k":key,":p":page_count,":l":len(lines),":t":now()})
+              print(json.dumps({"event":"document_completed", "documentId":data["documentId"],
+                                "pages":page_count, "lines":len(lines)}))
+              return {"documentId":data["documentId"], "status":"COMPLETED", "attempt":data["attempt"],
+                      "pageCount":page_count, "lineCount":len(lines)}
+
+
+          def fail(data, failure, stage):
+              doc, attempt = data["documentId"], int(data["attempt"])
+              code = str(failure.get("Error", "WorkflowError"))[:120]
+              item = read(doc)
+              if not item or int(item["attempt"]) != attempt or item.get("versionId") != data["versionId"]:
+                  return {"ignored":True}
+              if item["status"] in ("QUEUED", "PROCESSING"):
+                  try:
+                      TABLE.update_item(Key={"documentId":doc},
+                          UpdateExpression=("SET #s=:f, failureCode=:c, failureStage=:g, "
+                                            "retryable=:r, updatedAt=:t, failureNotified=:n"),
+                          ConditionExpression="attempt=:a AND versionId=:v AND #s IN (:q,:p)",
+                          ExpressionAttributeNames={"#s":"status"},
+                          ExpressionAttributeValues={":f":"FAILED",":c":code,":g":stage,
+                              ":r":code not in PERMANENT_FAILURE,":t":now(),":n":False,":a":attempt,
+                              ":v":data["versionId"],":q":"QUEUED",":p":"PROCESSING"})
+                  except ClientError as e:
+                      if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                          raise
+              item = read(doc)
+              if (not item or int(item["attempt"]) != attempt or item["status"] != "FAILED"
+                      or item.get("failureNotified")):
+                  return {"ignored":True}
+              # At-least-once failure notification: no document text or presigned URLs.
+              notice = {"event":"document_failed","documentId":doc,"attempt":attempt,
+                        "failureCode":item["failureCode"],"stage":item["failureStage"],
+                        "retryable":item["retryable"]}
+              if item.get("scanStatus"):
+                  notice["scanStatus"] = item["scanStatus"]
+              subject = ("DocFlow security alert: malware detected" if item["failureCode"] == "MalwareDetected"
+                         else "DocFlow document processing failure")
+              SNS.publish(TopicArn=ALERTS, Subject=subject, Message=json.dumps(notice))
+              try:
+                  TABLE.update_item(Key={"documentId":doc},
+                      UpdateExpression="SET failureNotified=:yes",
+                      ConditionExpression="attempt=:a AND #s=:f",
+                      ExpressionAttributeNames={"#s":"status"},
+                      ExpressionAttributeValues={":yes":True,":a":attempt,":f":"FAILED"})
+              except ClientError as e:
+                  if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                      raise
+              print(json.dumps(notice))
+              return {"documentId":doc,"status":"FAILED","attempt":attempt}
+
+
+          def handler(event, context):
+              try:
+                  # EventBridge terminal-state backstop for abort/timeout or failed failure handling.
+                  if event.get("source") == "aws.states":
+                      detail = event["detail"]
+                      if not detail.get("input"):
+                          SNS.publish(TopicArn=ALERTS, Subject="DocFlow execution terminal error",
+                                      Message=json.dumps({"status":detail.get("status"),
+                                                          "executionArn":detail.get("executionArn")}))
+                          return {"inputUnavailable":True}
+                      return fail(json.loads(detail["input"]),
+                                  {"Error":"Execution" + detail["status"]}, "WORKFLOW_TERMINAL")
+                  action, data = event["action"], event["document"]
+                  if action == "scan":
+                      return check_scan(data)
+                  if action == "start":
+                      return start(data)
+                  if action == "poll":
+                      return poll(data)
+                  if action == "finish":
+                      return finish(data, context)
+                  if action == "fail":
+                      return fail(data, event["failure"], event["stage"])
+                  raise ValueError("Unknown workflow action")
+              except ClientError as e:
+                  if e.response["Error"]["Code"] in RETRY_CODES:
+                      raise RetryableError(e.response["Error"]["Code"]) from None
+                  raise
+  WorkflowRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: states.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref AWS::AccountId}
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:states:${AWS::Region}:${AWS::AccountId}:stateMachine:${DeploymentName}-workflow'
+      Policies:
+        - PolicyName: InvokeWorker
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt WorkerFunction.Arn
+              - Effect: Allow
+                # Log delivery APIs require wildcard resource scope.
+                Action:
+                  - logs:CreateLogDelivery
+                  - logs:GetLogDelivery
+                  - logs:UpdateLogDelivery
+                  - logs:DeleteLogDelivery
+                  - logs:ListLogDeliveries
+                  - logs:PutResourcePolicy
+                  - logs:DescribeResourcePolicies
+                  - logs:DescribeLogGroups
+                Resource: '*'
+  Workflow:
+    Type: AWS::StepFunctions::StateMachine
+    Properties:
+      StateMachineName: !Sub '${DeploymentName}-workflow'
+      StateMachineType: STANDARD
+      RoleArn: !GetAtt WorkflowRole.Arn
+      LoggingConfiguration:
+        Level: ERROR
+        IncludeExecutionData: false
+        Destinations:
+          - CloudWatchLogsLogGroup:
+              LogGroupArn: !GetAtt WorkflowLogs.Arn
+      Definition:
+        Comment: Require a clean GuardDuty tag on the exact S3 object version before validation and Textract.
+        StartAt: CheckMalwareScan
+        TimeoutSeconds: 1200
+        States:
+          CheckMalwareScan:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: scan
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: MalwareFailureStage
+            Next: EvaluateMalwareScan
+          EvaluateMalwareScan:
+            Type: Choice
+            Choices:
+              - Variable: '$.scanStatus'
+                StringEquals: NO_THREATS_FOUND
+                Next: ValidateAndStart
+              - Variable: '$.scanStatus'
+                StringEquals: THREATS_FOUND
+                Next: SetMalwareDetected
+              - And:
+                  - Variable: '$.scanStatus'
+                    StringEquals: PENDING
+                  - Variable: '$.scanPollCount'
+                    NumericLessThan: 43
+                Next: WaitForMalwareScan
+              - Variable: '$.scanStatus'
+                StringEquals: PENDING
+                Next: SetMalwareScanTimeout
+              - Variable: '$.scanStatus'
+                StringEquals: UNSUPPORTED
+                Next: SetMalwareScanUnsupported
+            Default: SetMalwareScanUnsuccessful
+          WaitForMalwareScan:
+            Type: Wait
+            Seconds: 10
+            Next: CheckMalwareScan
+          SetMalwareDetected:
+            Type: Pass
+            Result: {Error: MalwareDetected}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          SetMalwareScanUnsupported:
+            Type: Pass
+            Result: {Error: MalwareScanUnsupported}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          SetMalwareScanUnsuccessful:
+            Type: Pass
+            Result: {Error: MalwareScanUnsuccessful}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          SetMalwareScanTimeout:
+            Type: Pass
+            Result: {Error: MalwareScanTimeout}
+            ResultPath: '$.failure'
+            Next: MalwareFailureStage
+          MalwareFailureStage:
+            Type: Pass
+            Result: MALWARE_SCAN
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          ValidateAndStart:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: start
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [InjectedFailure, RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: StartFailureStage
+            Next: WaitForTextract
+          WaitForTextract:
+            Type: Wait
+            Seconds: 10
+            Next: PollTextract
+          PollTextract:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: poll
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: PollFailureStage
+            Next: CheckTextract
+          CheckTextract:
+            Type: Choice
+            Choices:
+              - Variable: '$.textractStatus'
+                StringEquals: SUCCEEDED
+                Next: PersistResults
+              - Variable: '$.textractStatus'
+                StringEquals: FAILED
+                Next: SetTextractFailed
+              - Variable: '$.textractStatus'
+                StringEquals: PARTIAL_SUCCESS
+                Next: SetTextractPartial
+              - And:
+                  - Variable: '$.textractStatus'
+                    StringEquals: IN_PROGRESS
+                  - Variable: '$.pollCount'
+                    NumericLessThan: 36
+                Next: WaitForTextract
+            Default: SetPollTimeout
+          PersistResults:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: finish
+              document.$: '$'
+            Retry:
+              - ErrorEquals: [RetryableError, Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException, Sandbox.Timedout]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: '$.failure'
+                Next: PersistFailureStage
+            Next: Completed
+          StartFailureStage:
+            Type: Pass
+            Result: VALIDATE_OR_START
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          PollFailureStage:
+            Type: Pass
+            Result: TEXTRACT_POLL
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          PersistFailureStage:
+            Type: Pass
+            Result: PERSIST_RESULTS
+            ResultPath: '$.failureStage'
+            Next: RecordFailure
+          SetTextractFailed:
+            Type: Pass
+            Result: {Error: TextractJobFailed}
+            ResultPath: '$.failure'
+            Next: PollFailureStage
+          SetTextractPartial:
+            Type: Pass
+            Result: {Error: TextractPartialSuccess}
+            ResultPath: '$.failure'
+            Next: PollFailureStage
+          SetPollTimeout:
+            Type: Pass
+            Result: {Error: TextractPollTimeout}
+            ResultPath: '$.failure'
+            Next: PollFailureStage
+          RecordFailure:
+            Type: Task
+            Resource: !GetAtt WorkerFunction.Arn
+            Parameters:
+              action: fail
+              document.$: '$'
+              failure.$: '$.failure'
+              stage.$: '$.failureStage'
+            Retry:
+              - ErrorEquals: [States.ALL]
+                IntervalSeconds: 2
+                BackoffRate: 2
+                MaxAttempts: 3
+            Next: WorkflowFailed
+          Completed:
+            Type: Succeed
+          WorkflowFailed:
+            Type: Fail
+            Error: DocFlowProcessingFailed
+            Cause: See DynamoDB failure state and CloudWatch logs.
+  TerminalWorkflowRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub '${DeploymentName}-workflow-terminal'
+      EventPattern:
+        source: [aws.states]
+        detail-type: ['Step Functions Execution Status Change']
+        detail:
+          stateMachineArn: [!Ref Workflow]
+          status: [FAILED, TIMED_OUT, ABORTED]
+      Targets:
+        - Id: RecordTerminalFailure
+          Arn: !GetAtt WorkerFunction.Arn
+  TerminalWorkflowPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref WorkerFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt TerminalWorkflowRule.Arn
+  DispatcherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: DocFlowDispatch
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt DispatcherLogs.Arn
+              - Effect: Allow
+                Action: [sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes]
+                Resource: !GetAtt IntakeQueue.Arn
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem]
+                Resource: !GetAtt Documents.Arn
+              - Effect: Allow
+                Action: states:StartExecution
+                Resource: !Ref Workflow
+  DispatcherFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${DeploymentName}-dispatcher'
+      Role: !GetAtt DispatcherRole.Arn
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 15
+      MemorySize: 256
+      Environment:
+        Variables:
+          TABLE: !Ref Documents
+          STATE_MACHINE_ARN: !Ref Workflow
+          INPUT_BUCKET: !Ref InputBucket
+          INJECT_DISPATCH_FAILURE: !Ref InjectDispatcherFailure
+      Code:
+        ZipFile: |
+          import datetime
+          import json
+          import os
+          import re
+          from urllib.parse import unquote_plus
+
+          import boto3
+          from botocore.exceptions import ClientError
+
+          TABLE = boto3.resource("dynamodb").Table(os.environ["TABLE"])
+          SFN = boto3.client("stepfunctions")
+          MACHINE = os.environ["STATE_MACHINE_ARN"]
+          INPUT = os.environ["INPUT_BUCKET"]
+          MAX_ATTEMPTS = 3
+          DOC_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+          def now():
+              return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+          def read(doc):
+              return TABLE.get_item(Key={"documentId": doc}, ConsistentRead=True).get("Item")
+
+
+          def dispatch(doc, version, attempt, source_key=None):
+              if not DOC_ID.fullmatch(doc) or not isinstance(version, str) or version in ("", "null"):
+                  raise ValueError("Invalid document identity or missing S3 version")
+              item = read(doc)
+              if not item or (source_key is not None and source_key != item["uploadKey"]):
+                  print(json.dumps({"event": "ignored_unregistered_document", "documentId": doc}))
+                  return
+              if attempt == 1 and item["status"] == "PENDING_UPLOAD":
+                  try:
+                      TABLE.update_item(Key={"documentId": doc},
+                          UpdateExpression="SET #s=:q, versionId=:v, attempt=:a, updatedAt=:t",
+                          ConditionExpression="#s=:p AND attempt=:zero",
+                          ExpressionAttributeNames={"#s":"status"},
+                          ExpressionAttributeValues={":q":"QUEUED",":v":version,":a":1,
+                                                     ":t":now(),":p":"PENDING_UPLOAD",":zero":0})
+                      print(json.dumps({"event":"document_queued","documentId":doc,"attempt":1}))
+                  except ClientError as e:
+                      if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                          raise
+              elif 2 <= attempt <= MAX_ATTEMPTS and item["status"] == "FAILED":
+                  try:
+                      TABLE.update_item(Key={"documentId": doc},
+                          UpdateExpression=("SET #s=:q, attempt=:a, updatedAt=:t "
+                                            "REMOVE jobId, failureCode, failureStage, retryable, failureNotified"),
+                          ConditionExpression="#s=:f AND attempt=:prev AND versionId=:v AND retryable=:yes",
+                          ExpressionAttributeNames={"#s":"status"},
+                          ExpressionAttributeValues={":q":"QUEUED",":a":attempt,":t":now(),
+                                                     ":f":"FAILED",":prev":attempt-1,":v":version,":yes":True})
+                      print(json.dumps({"event":"document_queued","documentId":doc,"attempt":attempt}))
+                  except ClientError as e:
+                      if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                          raise
+              item = read(doc)
+              if (not item or item["status"] != "QUEUED" or int(item["attempt"]) != attempt
+                      or item.get("versionId") != version):
+                  print(json.dumps({"event":"duplicate_or_stale", "documentId":doc, "attempt":attempt}))
+                  return
+              # Standard workflows: deterministic name + identical JSON makes dispatch idempotent.
+              payload = json.dumps({"documentId": doc, "versionId": version, "attempt": attempt},
+                                   separators=(",", ":"), sort_keys=True)
+              try:
+                  SFN.start_execution(stateMachineArn=MACHINE, name=f"{doc}-a{attempt}", input=payload)
+              except ClientError as e:
+                  if e.response["Error"]["Code"] != "ExecutionAlreadyExists":
+                      raise
+              print(json.dumps({"event":"workflow_dispatched", "documentId":doc, "attempt":attempt}))
+
+
+          def handler(event, context):
+              # Controlled fault injection for the queue/DLQ test; default is disabled.
+              if os.environ.get("INJECT_DISPATCH_FAILURE") == "true":
+                  raise RuntimeError("Controlled dispatcher failure")
+              for message in event["Records"]:
+                  body = json.loads(message["body"])
+                  if body.get("Event") == "s3:TestEvent":
+                      continue
+                  if body.get("kind") == "retry":
+                      dispatch(body["documentId"], body["versionId"], int(body["attempt"]))
+                      continue
+                  records = body.get("Records")
+                  if not records:
+                      raise ValueError("Unrecognized queue message")
+                  for record in records:
+                      s3 = record["s3"]
+                      if s3["bucket"]["name"] != INPUT:
+                          raise ValueError("Unexpected source bucket")
+                      obj = s3["object"]
+                      key = unquote_plus(obj["key"])
+                      parts = key.split("/", 2)
+                      if len(parts) != 3 or parts[0] != "incoming":
+                          raise ValueError("Unexpected input key")
+                      dispatch(parts[1], obj["versionId"], 1, key)
+              return {"ok": True}
+  IntakeMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt IntakeQueue.Arn
+      FunctionName: !GetAtt DispatcherFunction.Arn
+      Enabled: true
+      BatchSize: 1
+      ScalingConfig: {MaximumConcurrency: 2}
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub '${DeploymentName}-api'
+      ProtocolType: HTTP
+  ApiIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub 'arn:${AWS::Partition}:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ApiFunction.Arn}/invocations'
+      IntegrationMethod: POST
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 15000
+  SubmitRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /documents'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  StatusRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /documents/{id}'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  ResultRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'GET /documents/{id}/results'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  RetryRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'POST /documents/{id}/retry'
+      AuthorizationType: AWS_IAM
+      Target: !Sub 'integrations/${ApiIntegration}'
+  ApiInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ApiFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*/*/documents*'
+  ApiStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [SubmitRoute, StatusRoute, ResultRoute, RetryRoute, ApiInvokePermission]
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: '$default'
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 10
+        ThrottlingRateLimit: 5
+      AccessLogSettings:
+        DestinationArn: !GetAtt HttpAccessLogs.Arn
+        Format: '{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","responseLength":"$context.responseLength"}'
+  DeadLetterAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-dlq-visible'
+      AlarmDescription: Queue dispatch failures exhausted retries. Inspect DLQ and redrive after correction.
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions: [{Name: QueueName, Value: !GetAtt IntakeDLQ.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  QueueAgeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-queue-age'
+      AlarmDescription: Oldest waiting message has exceeded five minutes.
+      Namespace: AWS/SQS
+      MetricName: ApproximateAgeOfOldestMessage
+      Dimensions: [{Name: QueueName, Value: !GetAtt IntakeQueue.QueueName}]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 300
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  WorkflowFailedAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-workflow-failed'
+      AlarmDescription: Step Functions execution failed; inspect document status and execution history.
+      Namespace: AWS/States
+      MetricName: ExecutionsFailed
+      Dimensions: [{Name: StateMachineArn, Value: !Ref Workflow}]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+  WorkflowTimeoutAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DependsOn: AlertTopicPolicy
+    Properties:
+      AlarmName: !Sub '${DeploymentName}-workflow-timeout'
+      AlarmDescription: Step Functions execution timed out.
+      Namespace: AWS/States
+      MetricName: ExecutionsTimedOut
+      Dimensions: [{Name: StateMachineArn, Value: !Ref Workflow}]
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Alerts]
+Outputs:
+  ApiEndpoint:
+    Value: !GetAtt HttpApi.ApiEndpoint
+  InputBucket:
+    Value: !Ref InputBucket
+  OutputBucket:
+    Value: !Ref OutputBucket
+  DocumentsTable:
+    Value: !Ref Documents
+  IntakeQueueUrl:
+    Value: !Ref IntakeQueue
+  IntakeQueueArn:
+    Value: !GetAtt IntakeQueue.Arn
+  DLQUrl:
+    Value: !Ref IntakeDLQ
+  DLQArn:
+    Value: !GetAtt IntakeDLQ.Arn
+  WorkflowArn:
+    Value: !Ref Workflow
+  DispatcherMappingUuid:
+    Value: !Ref IntakeMapping
+  AlertsTopicArn:
+    Value: !Ref Alerts
+  DispatcherFunction:
+    Value: !Ref DispatcherFunction
+  WorkerFunction:
+    Value: !Ref WorkerFunction
+  MalwareProtectionPlanId:
+    Value: !GetAtt MalwareProtectionPlan.MalwareProtectionPlanId
+
