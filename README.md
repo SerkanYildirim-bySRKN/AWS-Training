@@ -54,6 +54,21 @@ I designed, deployed and validated a secure serverless document-processing platf
 
 Explore the final architecture overview and three focused views: document processing, secure access (including GuardDuty malware protection), and reliable event-driven recovery. The project documentation includes real AWS screenshots and recordings of successful uploads, malware blocking, validation errors, and employee-isolation tests.
 
+**[Capstone Project 03 — AITS Sentinel Cloud Security](Labs/Capstone%20Project%2003/README.md)**
+
+I designed, deployed and validated an AWS security architecture integrating cloud activity auditing, sensitive-data discovery, department-based access governance, protected document viewing and real-time security notifications with the existing DocFlow Enterprise platform.
+
+[View the complete project](Labs/Capstone%20Project%2003/README.md) · [Architecture and design decisions](Labs/Capstone%20Project%2003/docs/ARCHITECTURE.md)
+
+<p align="center">
+  <a href="https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Capstone%20Project%2003/architecture/">
+    <img src="Labs/Capstone%20Project%2003/architecture/Sentinel-AWS-Architecture.gif" alt="AITS Sentinel Cloud Security — AWS Architecture" width="100%">
+  </a>
+</p>
+
+**[Launch Interactive Architecture Explorer](https://serkanyildirim-bysrkn.github.io/AWS-Training/Labs/Capstone%20Project%2003/architecture/)** · [Security and Governance](Labs/Capstone%20Project%2003/docs/SECURITY.md) · [Validation Results](Labs/Capstone%20Project%2003/docs/VALIDATION.md)
+
+Explore the final AWS architecture through six interactive views covering cloud auditing, sensitive-data discovery, DocFlow integration, identity and access governance, and security monitoring.
 
 ## AWS Hands-On Labs
 
