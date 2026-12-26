@@ -1,0 +1,2321 @@
+{
+  "components": {
+    "employee": {
+      "title": "Employee workspace",
+      "category": "Business application",
+      "icon": "users",
+      "docs": null,
+      "overview": "The DocFlow employee portal is the existing business application. It makes documents discoverable and delivers the functions authorized for the authenticated employee.",
+      "purpose": "Provide one company document catalogue with role-specific content access.",
+      "config": [
+        [
+          "Personas",
+          "Finance and IT"
+        ],
+        [
+          "Shared catalogue",
+          "One document record"
+        ],
+        [
+          "Access",
+          "Authenticated employees"
+        ]
+      ],
+      "how": [
+        "Sign in through the established Cognito user pool.",
+        "Request catalogue metadata and authorized content using the portal.",
+        "Receive protected pages or restricted metadata according to the document policy."
+      ],
+      "security": "The user interface reflects permissions; the backend still authorizes every content route."
+    },
+    "admin": {
+      "title": "Security administrator",
+      "category": "Security operations",
+      "icon": "users",
+      "docs": null,
+      "overview": "The authorized security administrator reviews sensitive-data findings and application activity records. The role is distinct from an ordinary employee viewer.",
+      "purpose": "Investigate security-relevant activity and review deliberate data-governance assignments.",
+      "config": [
+        [
+          "Notifications",
+          "Authorized SNS email recipients"
+        ],
+        [
+          "Investigation",
+          "CloudWatch Logs Insights"
+        ],
+        [
+          "Classification",
+          "Reviewed administrator reconciliation"
+        ]
+      ],
+      "how": [
+        "Receive identified security event notices.",
+        "Correlate the event identifier, principal reference and action in CloudWatch.",
+        "Review applicable document policy or discovery scope without granting additional access."
+      ],
+      "security": null
+    },
+    "operator": {
+      "title": "AWS activity",
+      "category": "Audit source",
+      "icon": "users",
+      "docs": null,
+      "overview": "Authorized operators and AWS services invoke management APIs as part of administering the environment.",
+      "purpose": "Provide recorded management activity that can be reviewed during security investigations.",
+      "config": [
+        [
+          "Scope",
+          "Management events"
+        ],
+        [
+          "Workload",
+          "Existing AWS environment"
+        ]
+      ],
+      "how": [
+        "An authorized request performs a management operation.",
+        "The trail records in-scope events and delivers log files to its audit repository."
+      ],
+      "security": null
+    },
+    "cloudfront": {
+      "title": "Amazon CloudFront",
+      "category": "Existing portal delivery",
+      "icon": "cloudfront",
+      "docs": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+      "overview": "CloudFront distributes static application assets over HTTPS while keeping the portal origin private through origin access control.",
+      "purpose": "Retain the completed DocFlow employee experience while the security layer evolves.",
+      "config": [
+        [
+          "Origin",
+          "Private S3 portal assets"
+        ],
+        [
+          "Access",
+          "HTTPS"
+        ],
+        [
+          "Role",
+          "Existing workload"
+        ]
+      ],
+      "how": [
+        "Deliver the existing workspace to the browser.",
+        "Serve the updated navigation and protected-view interface without replacing the business processing workflow."
+      ],
+      "security": null
+    },
+    "cognito": {
+      "title": "Amazon Cognito",
+      "category": "Employee identity",
+      "icon": "cognito",
+      "docs": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+      "overview": "Cognito user pools manage application identities and authorize sign-in. User pool groups model business roles independently of storage permissions.",
+      "purpose": "Distinguish Finance, IT and HR membership while retaining the existing employee directory.",
+      "config": [
+        [
+          "Existing users",
+          "Finance and IT validated"
+        ],
+        [
+          "New groups",
+          "Finance, IT, HR"
+        ],
+        [
+          "Lookup",
+          "Current profile and group membership"
+        ]
+      ],
+      "how": [
+        "Authenticate the employee and provide a token for the API.",
+        "The backend verifies the active user and current groups through Cognito.",
+        "Verified profile identity supplies the activity notification; group membership does not replace document-specific policy."
+      ],
+      "security": "Do not trust client-selected roles, guessed document IDs or editable browser claims."
+    },
+    "api": {
+      "title": "Amazon API Gateway",
+      "category": "API trust boundary",
+      "icon": "api",
+      "docs": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+      "overview": "API Gateway exposes HTTP API routes and validates configured JWT authorization before forwarding requests to the application backend.",
+      "purpose": "Maintain authenticated access for document details, page previews and export routes.",
+      "config": [
+        [
+          "API",
+          "HTTP API"
+        ],
+        [
+          "Authorization",
+          "Cognito JWT routes"
+        ],
+        [
+          "Added route",
+          "Protected page preview"
+        ]
+      ],
+      "how": [
+        "Validate the presented token and applicable scopes.",
+        "Invoke the API Lambda with authenticated request context.",
+        "Return the backend outcome, including HTTP 403 for denied content."
+      ],
+      "security": null
+    },
+    "docapi": {
+      "title": "AWS Lambda · DocFlow API",
+      "category": "Business authorization",
+      "icon": "lambda",
+      "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "overview": "Lambda evaluates application requests using identity and document-specific state. API authorization determines whether a caller can receive metadata, preview content or retrieve normal exports.",
+      "purpose": "Enforce confidentiality in the backend rather than relying on hidden buttons.",
+      "config": [
+        [
+          "Policy",
+          "Exact-version classification + grant"
+        ],
+        [
+          "Known confidential",
+          "Protected pages only for authorized viewers"
+        ],
+        [
+          "Audit",
+          "Structured events and exact-topic SNS publish"
+        ]
+      ],
+      "how": [
+        "Verify the active Cognito employee and membership.",
+        "Read the current classification, document version and access policy.",
+        "Return limited metadata, an authorized protected page or a denied content response.",
+        "Log relevant decisions and publish a best-effort confidentiality notice."
+      ],
+      "security": "Confidential source and result routes return 403 for both authorized and unauthorized viewers. Displayed content is not DRM."
+    },
+    "input": {
+      "title": "Amazon S3 · Business input",
+      "category": "Existing private storage",
+      "icon": "s3",
+      "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "overview": "S3 stores private immutable document versions. The existing processing pipeline uses malware screening before reading an approved version for extraction.",
+      "purpose": "Allow independent Macie discovery on selected documents without replacing document intake.",
+      "config": [
+        [
+          "Storage",
+          "Private versioned input"
+        ],
+        [
+          "Discovery scope",
+          "Approved synthetic document prefixes"
+        ],
+        [
+          "Baseline",
+          "Existing malware gate"
+        ]
+      ],
+      "how": [
+        "Store the uploaded object version in private S3.",
+        "The existing pipeline screens and extracts content.",
+        "A deliberately scoped Macie job independently analyzes selected objects."
+      ],
+      "security": "Malware-clean does not mean free of confidential business information."
+    },
+    "guard": {
+      "title": "GuardDuty Malware Protection",
+      "category": "Existing malware gate",
+      "icon": "guard",
+      "docs": "https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3.html",
+      "overview": "GuardDuty Malware Protection for S3 screens supported objects for malicious content and provides scan-result information for gating the existing workflow.",
+      "purpose": "Preserve the existing malware screening capability. Macie is a separate sensitive-data discovery service.",
+      "config": [
+        [
+          "Scope",
+          "Existing DocFlow input"
+        ],
+        [
+          "Outcome",
+          "Clean or blocked"
+        ],
+        [
+          "Relationship",
+          "Independent classification"
+        ]
+      ],
+      "how": [
+        "Screen the uploaded input version.",
+        "Allow the existing pipeline to proceed only through its established clean-result gate."
+      ],
+      "security": null
+    },
+    "workflow": {
+      "title": "AWS Step Functions",
+      "category": "Existing orchestration",
+      "icon": "sfn",
+      "docs": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+      "overview": "Step Functions coordinates the event-driven document processing workflow, invoking the existing worker tasks and tracking the processing state.",
+      "purpose": "Keep the existing document pipeline intact while adding classification and governance.",
+      "config": [
+        [
+          "Workload",
+          "Existing serverless processing"
+        ],
+        [
+          "Processing",
+          "SQS, Lambda and Step Functions"
+        ],
+        [
+          "Output",
+          "Private document results"
+        ]
+      ],
+      "how": [
+        "Coordinate the approved clean input processing path.",
+        "Invoke the extraction worker and persist the resulting state."
+      ],
+      "security": null
+    },
+    "textract": {
+      "title": "Amazon Textract",
+      "category": "Existing text extraction",
+      "icon": "textract",
+      "docs": "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+      "overview": "Textract extracts document text from supported files. DocFlow uses results from the established text detection workflow.",
+      "purpose": "Preserve text extraction for business documents; authorize retrieval separately.",
+      "config": [
+        [
+          "Processing",
+          "Existing OCR workflow"
+        ],
+        [
+          "Outputs",
+          "Original, extracted text and results"
+        ],
+        [
+          "Protected access",
+          "Page-wise text preview"
+        ]
+      ],
+      "how": [
+        "The existing worker invokes text detection for a clean valid object.",
+        "Results are stored privately and later accessed according to the final policy."
+      ],
+      "security": null
+    },
+    "docs": {
+      "title": "DynamoDB · Document records",
+      "category": "Existing operational metadata",
+      "icon": "dynamodb",
+      "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "overview": "DynamoDB stores document state and immutable source-version metadata needed to connect processing with security governance.",
+      "purpose": "Provide the authoritative link between the application record and its S3 object version.",
+      "config": [
+        [
+          "Records",
+          "File, version, state"
+        ],
+        [
+          "Access",
+          "Existing scoped application API"
+        ],
+        [
+          "Reconciliation",
+          "Compare exact source identity"
+        ]
+      ],
+      "how": [
+        "Persist existing processing status and source version.",
+        "Supply authoritative version metadata to the classification reconciliation and access checks."
+      ],
+      "security": null
+    },
+    "trail": {
+      "title": "AWS CloudTrail",
+      "category": "Cloud activity auditing",
+      "icon": "trail",
+      "docs": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html",
+      "overview": "CloudTrail records AWS API activity according to the configured trail scope, enabling investigation of management events rather than every possible data access.",
+      "purpose": "Establish independent audit evidence for the existing cloud environment.",
+      "config": [
+        [
+          "Scope",
+          "Regional management events"
+        ],
+        [
+          "Integrity",
+          "Log file validation"
+        ],
+        [
+          "Destination",
+          "Private versioned audit S3"
+        ]
+      ],
+      "how": [
+        "Record in-scope management events.",
+        "Deliver log files to the audit bucket for authorized review."
+      ],
+      "security": "The selected management-event trail is not comprehensive S3 object-access telemetry."
+    },
+    "auditbucket": {
+      "title": "Amazon S3 · Audit repository",
+      "category": "Retained audit evidence",
+      "icon": "s3",
+      "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "overview": "A dedicated private S3 bucket separates management-event evidence from business documents and sensitive discovery results.",
+      "purpose": "Preserve audit log files independently of the application lifecycle.",
+      "config": [
+        [
+          "Storage",
+          "Private and versioned"
+        ],
+        [
+          "Encryption",
+          "SSE-S3"
+        ],
+        [
+          "Transport",
+          "TLS only"
+        ]
+      ],
+      "how": [
+        "Receive CloudTrail log delivery.",
+        "Retain the audit objects for authorized investigation."
+      ],
+      "security": null
+    },
+    "macie": {
+      "title": "Amazon Macie",
+      "category": "Sensitive data discovery",
+      "icon": "macie",
+      "docs": "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+      "overview": "Macie analyzes selected S3 objects for configured sensitive data identifiers, producing detailed individual discovery results and findings when applicable.",
+      "purpose": "Identify confidential AITS business references with a deliberately scoped custom identifier.",
+      "config": [
+        [
+          "Jobs",
+          "One-time, selected synthetic objects"
+        ],
+        [
+          "Identifier",
+          "Fictional AITS confidential pattern"
+        ],
+        [
+          "Results",
+          "Positive and completed no-match records"
+        ]
+      ],
+      "how": [
+        "Analyze the approved sandbox or business document scope.",
+        "Export individual discovery results to the encrypted repository.",
+        "Emit a genuine finding for the positive confidential object."
+      ],
+      "security": "A no-match result applies only to the selected identifier and exact analyzed version; no automatic scan of every upload was implemented."
+    },
+    "results": {
+      "title": "Amazon S3 · Macie results",
+      "category": "Discovery evidence",
+      "icon": "s3",
+      "docs": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+      "overview": "A separate S3 repository retains detailed Macie analysis records, including completed results for objects without a sensitive-data finding.",
+      "purpose": "Support explicit confirmation of both confidential and no-match document classifications.",
+      "config": [
+        [
+          "Storage",
+          "Private, KMS-encrypted repository"
+        ],
+        [
+          "Records",
+          "Individual object results"
+        ],
+        [
+          "Access",
+          "Approved reconciliation"
+        ]
+      ],
+      "how": [
+        "Receive encrypted detailed Macie results.",
+        "Use individual records as source evidence for exact-version classification."
+      ],
+      "security": null
+    },
+    "kms": {
+      "title": "AWS Key Management Service",
+      "category": "Discovery-result encryption",
+      "icon": "kms",
+      "docs": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
+      "overview": "KMS provides managed cryptographic keys used by AWS services to encrypt and decrypt protected data.",
+      "purpose": "Protect the Macie detailed-results repository with a dedicated customer-managed key.",
+      "config": [
+        [
+          "Key",
+          "Customer-managed"
+        ],
+        [
+          "Usage",
+          "Macie exports and authorized access"
+        ],
+        [
+          "Retention",
+          "Review dependencies before removal"
+        ]
+      ],
+      "how": [
+        "Authorize Macie to encrypt result objects within the configured scope.",
+        "Allow only approved consumers to read and decrypt required evidence."
+      ],
+      "security": null
+    },
+    "eb": {
+      "title": "Amazon EventBridge",
+      "category": "Scoped finding routing",
+      "icon": "eb",
+      "docs": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+      "overview": "EventBridge rules match events and route them to targets without making the originating service depend on the receiving application.",
+      "purpose": "Separate sandbox findings from the monitor-only DocFlow path.",
+      "config": [
+        [
+          "Event source",
+          "Amazon Macie"
+        ],
+        [
+          "Scope",
+          "Account, region, selected bucket and prefix"
+        ],
+        [
+          "Destination",
+          "Sentinel security event queue"
+        ]
+      ],
+      "how": [
+        "Match genuine classification-finding envelopes for the configured scope.",
+        "Deliver the selected event to the security queue."
+      ],
+      "security": "The DocFlow route records findings without mutating document objects."
+    },
+    "queue": {
+      "title": "Amazon SQS · Security queue",
+      "category": "Finding delivery",
+      "icon": "sqs",
+      "docs": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+      "overview": "SQS buffers security events between routing and processing so that the finding handler runs independently from the discovery service.",
+      "purpose": "Provide a bounded asynchronous path for scoped findings.",
+      "config": [
+        [
+          "Queue",
+          "FIFO"
+        ],
+        [
+          "Reliability",
+          "Bounded retries and separate dead-letter queues"
+        ],
+        [
+          "Consumer",
+          "Sentinel Lambda"
+        ]
+      ],
+      "how": [
+        "Receive matching events from EventBridge.",
+        "Deliver messages to the Sentinel handler for canonical verification and recording."
+      ],
+      "security": null
+    },
+    "handler": {
+      "title": "AWS Lambda · Sentinel handler",
+      "category": "Finding processing",
+      "icon": "lambda",
+      "docs": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+      "overview": "The finding handler validates the canonical Macie finding and expected scope before recording the outcome and issuing a notification.",
+      "purpose": "Preserve monitoring of DocFlow without modifying the existing document pipeline.",
+      "config": [
+        [
+          "DocFlow mode",
+          "MONITOR_ONLY; action NONE"
+        ],
+        [
+          "Sandbox",
+          "Isolated exact-version restriction demonstrated"
+        ],
+        [
+          "Output",
+          "Registry and SNS"
+        ]
+      ],
+      "how": [
+        "Verify the event against canonical finding details.",
+        "Record the observed outcome in the registry.",
+        "Publish the security alert to the authorized topic."
+      ],
+      "security": "Broad automated response, incident recovery and alarm/redrive activation are reserved for a separate project."
+    },
+    "registry": {
+      "title": "DynamoDB · Finding registry",
+      "category": "Security event record",
+      "icon": "dynamodb",
+      "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "overview": "The finding registry persists processing outcomes so the security handler can distinguish recorded events and notification state.",
+      "purpose": "Maintain durable finding context independently from document permissions.",
+      "config": [
+        [
+          "Purpose",
+          "Finding and processing status"
+        ],
+        [
+          "Scope",
+          "Sentinel findings"
+        ],
+        [
+          "DocFlow branch",
+          "Monitor-only"
+        ]
+      ],
+      "how": [
+        "Record the verified finding and its outcome.",
+        "Retain the recorded notification state for operator review."
+      ],
+      "security": null
+    },
+    "sync": {
+      "title": "Administrator reconciliation",
+      "category": "Classification verification",
+      "icon": "users",
+      "docs": null,
+      "overview": "The reconciliation step is an administrator-operated application component. It validates detailed Macie records against stored document versions before committing classification.",
+      "purpose": "Expose valid positive and negative discovery results to DocFlow.",
+      "config": [
+        [
+          "Mode",
+          "Dry-run review then explicit apply"
+        ],
+        [
+          "Identity",
+          "Exact bucket, key, version and byte count"
+        ],
+        [
+          "Data",
+          "Verified individual completed results"
+        ]
+      ],
+      "how": [
+        "Read the detailed discovery records and current document metadata.",
+        "Verify the individual result and identifier against the actual source version.",
+        "Commit only the reviewed matching classifications."
+      ],
+      "security": "Not a scheduled per-upload scanner or automatic inference from missing findings."
+    },
+    "class": {
+      "title": "DynamoDB · Classification",
+      "category": "Data governance",
+      "icon": "dynamodb",
+      "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "overview": "The classification table keeps discovery evidence separate from both the existing document records and the access-policy grants.",
+      "purpose": "Associate a verified classification with an exact document version.",
+      "config": [
+        [
+          "States",
+          "Confidential, No matches, unclassified"
+        ],
+        [
+          "Evidence",
+          "Completed object result"
+        ],
+        [
+          "Write path",
+          "Administrator reconciliation"
+        ]
+      ],
+      "how": [
+        "Store the reviewed result for the matching object version.",
+        "Supply classification evidence to the API policy evaluation."
+      ],
+      "security": null
+    },
+    "policy": {
+      "title": "DynamoDB · Access policy",
+      "category": "Business entitlement",
+      "icon": "dynamodb",
+      "docs": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+      "overview": "The policy table represents explicit document-level business permissions separately from sensitive data discovery and storage ownership.",
+      "purpose": "Allow a single company catalogue with selective content access.",
+      "config": [
+        [
+          "Grant",
+          "Version-bound document policy"
+        ],
+        [
+          "Confidential example",
+          "Finance protected viewer"
+        ],
+        [
+          "Other employees",
+          "Limited metadata only"
+        ]
+      ],
+      "how": [
+        "Assign the document to the shared company catalogue with an approved viewer group.",
+        "Evaluate current identity and the exact-version policy on each content request."
+      ],
+      "security": "Cognito membership does not by itself grant access to every document; policy assignments are operator reviewed."
+    },
+    "sns": {
+      "title": "Amazon SNS · Security alerts",
+      "category": "Operational notification",
+      "icon": "sns",
+      "docs": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+      "overview": "SNS delivers notifications to confirmed subscription endpoints. A common security topic can receive both verified Macie findings and application-generated activity notices.",
+      "purpose": "Provide security administrators with relevant finding and employee activity events.",
+      "config": [
+        [
+          "Recipients",
+          "Authorized security administrator"
+        ],
+        [
+          "Producer",
+          "Sentinel handler and DocFlow API"
+        ],
+        [
+          "Payload",
+          "Identity, action, outcome and time"
+        ]
+      ],
+      "how": [
+        "Receive a scoped finding or confidentiality event from an authorized publisher.",
+        "Deliver the notice to confirmed recipient endpoints."
+      ],
+      "security": "Publication acceptance is not proof of inbox delivery; keep identified metadata in authorized destinations."
+    },
+    "cw": {
+      "title": "Amazon CloudWatch",
+      "category": "Security observability",
+      "icon": "cloudwatch",
+      "docs": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+      "overview": "CloudWatch stores structured service and application logs, supports querying through Logs Insights and evaluates configured alarms.",
+      "purpose": "Correlate allowed previews, denied requests and alert publication outcomes.",
+      "config": [
+        [
+          "Audit",
+          "Pseudonymous principal references"
+        ],
+        [
+          "Investigation",
+          "Logs Insights"
+        ],
+        [
+          "Scope",
+          "Recorded application events"
+        ]
+      ],
+      "how": [
+        "Record the application authorization decision and publication outcome.",
+        "Query by event identifier, document reference and action."
+      ],
+      "security": "Audit logs omit protected content and tokens; preview generation is not proof that a person read a document."
+    },
+    "iam": {
+      "title": "AWS IAM",
+      "category": "Service authorization",
+      "icon": "iam",
+      "docs": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+      "overview": "IAM policies constrain which AWS API operations a role can perform and which resources it can access.",
+      "purpose": "Separate discovery, audit and business roles; allow the DocFlow API to publish only to the existing security topic.",
+      "config": [
+        [
+          "Policy",
+          "Least privilege"
+        ],
+        [
+          "SNS publish",
+          "Exact topic ARN"
+        ],
+        [
+          "Business grants",
+          "Application policy, not AWS user roles"
+        ]
+      ],
+      "how": [
+        "Authorize each AWS service role only for required resources and operations.",
+        "Keep administrative policy changes separate from employee API decisions."
+      ],
+      "security": null
+    },
+    "cfn": {
+      "title": "AWS CloudFormation",
+      "category": "Infrastructure as Code",
+      "icon": "cfn",
+      "docs": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+      "overview": "CloudFormation declares infrastructure and change sets make proposed updates reviewable before execution.",
+      "purpose": "Evolve Sentinel and the existing DocFlow stack without replacing the existing business workload.",
+      "config": [
+        [
+          "Stacks",
+          "Separate Sentinel and DocFlow"
+        ],
+        [
+          "Updates",
+          "Reviewed change sets"
+        ],
+        [
+          "Portfolio",
+          "Illustrative sanitized examples"
+        ]
+      ],
+      "how": [
+        "Define security infrastructure independently.",
+        "Review targeted additions and updates before applying them to the existing application."
+      ],
+      "security": null
+    }
+  },
+  "relationships": {
+    "employee": [
+      "cloudfront",
+      "cognito",
+      "api"
+    ],
+    "cloudfront": [
+      "api"
+    ],
+    "cognito": [
+      "policy",
+      "api"
+    ],
+    "api": [
+      "docapi"
+    ],
+    "docapi": [
+      "input",
+      "docs",
+      "class",
+      "policy",
+      "cw",
+      "sns"
+    ],
+    "trail": [
+      "auditbucket",
+      "iam",
+      "cfn"
+    ],
+    "macie": [
+      "input",
+      "kms",
+      "results",
+      "eb"
+    ],
+    "eb": [
+      "queue"
+    ],
+    "queue": [
+      "handler"
+    ],
+    "handler": [
+      "registry",
+      "cw",
+      "sns"
+    ],
+    "sync": [
+      "results",
+      "docs",
+      "class"
+    ],
+    "workflow": [
+      "input",
+      "guard",
+      "textract",
+      "docs"
+    ],
+    "iam": [
+      "cfn",
+      "auditbucket",
+      "kms",
+      "handler",
+      "docapi"
+    ],
+    "sns": [
+      "admin"
+    ],
+    "cw": [
+      "admin"
+    ]
+  },
+  "views": {
+    "overview": {
+      "nodes": [
+        {
+          "id": "overview-employee",
+          "key": "employee",
+          "x": 34,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cloudfront",
+          "key": "cloudfront",
+          "x": 348,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cognito",
+          "key": "cognito",
+          "x": 662,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-api",
+          "key": "api",
+          "x": 976,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-docapi",
+          "key": "docapi",
+          "x": 1290,
+          "y": 58,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-input",
+          "key": "input",
+          "x": 34,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-macie",
+          "key": "macie",
+          "x": 348,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-results",
+          "key": "results",
+          "x": 662,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-sync",
+          "key": "sync",
+          "x": 976,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-class",
+          "key": "class",
+          "x": 1290,
+          "y": 235,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-eb",
+          "key": "eb",
+          "x": 34,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-queue",
+          "key": "queue",
+          "x": 348,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-handler",
+          "key": "handler",
+          "x": 662,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-registry",
+          "key": "registry",
+          "x": 976,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-sns",
+          "key": "sns",
+          "x": 1290,
+          "y": 412,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-trail",
+          "key": "trail",
+          "x": 34,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-auditbucket",
+          "key": "auditbucket",
+          "x": 348,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-cw",
+          "key": "cw",
+          "x": 662,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-policy",
+          "key": "policy",
+          "x": 976,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        },
+        {
+          "id": "overview-admin",
+          "key": "admin",
+          "x": 1290,
+          "y": 589,
+          "w": 276,
+          "h": 98
+        }
+      ],
+      "edges": [
+        {
+          "id": "overview-1",
+          "source": "overview-employee",
+          "target": "overview-cloudfront",
+          "type": "request",
+          "kind": "flow",
+          "d": "M310 107 H348",
+          "label": null,
+          "pos": null,
+          "description": "Existing HTTPS portal delivery"
+        },
+        {
+          "id": "overview-2",
+          "source": "overview-employee",
+          "target": "overview-api",
+          "type": "request",
+          "kind": "flow",
+          "d": "M172 156 V175 H1114 V156",
+          "label": null,
+          "pos": null,
+          "description": "Browser sends authenticated API requests"
+        },
+        {
+          "id": "overview-3",
+          "source": "overview-employee",
+          "target": "overview-cognito",
+          "type": "request",
+          "kind": "flow",
+          "d": "M270 58 V46 H800 V58",
+          "label": null,
+          "pos": null,
+          "description": "Employee authenticates with Cognito"
+        },
+        {
+          "id": "overview-4",
+          "source": "overview-cognito",
+          "target": "overview-api",
+          "type": "security",
+          "kind": "policy",
+          "d": "M938 107 H976",
+          "label": null,
+          "pos": null,
+          "description": "JWT trust boundary"
+        },
+        {
+          "id": "overview-5",
+          "source": "overview-api",
+          "target": "overview-docapi",
+          "type": "request",
+          "kind": "flow",
+          "d": "M1252 107 H1290",
+          "label": null,
+          "pos": null,
+          "description": "Authenticated backend routes"
+        },
+        {
+          "id": "overview-6",
+          "source": "overview-docapi",
+          "target": "overview-class",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1420 156 V235",
+          "label": null,
+          "pos": null,
+          "description": "Read classification before authorizing content"
+        },
+        {
+          "id": "overview-7",
+          "source": "overview-docapi",
+          "target": "overview-policy",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1520 156 V183 H1270 V638 H1252",
+          "label": null,
+          "pos": null,
+          "description": "Evaluate explicit per-document access policy"
+        },
+        {
+          "id": "overview-8",
+          "source": "overview-input",
+          "target": "overview-macie",
+          "type": "data",
+          "kind": "flow",
+          "d": "M310 284 H348",
+          "label": null,
+          "pos": null,
+          "description": "Approved object discovery scope"
+        },
+        {
+          "id": "overview-9",
+          "source": "overview-macie",
+          "target": "overview-results",
+          "type": "data",
+          "kind": "flow",
+          "d": "M624 284 H662",
+          "label": null,
+          "pos": null,
+          "description": "Detailed discovery results"
+        },
+        {
+          "id": "overview-10",
+          "source": "overview-results",
+          "target": "overview-sync",
+          "type": "data",
+          "kind": "flow",
+          "d": "M938 284 H976",
+          "label": null,
+          "pos": null,
+          "description": "Read completed exact-version result"
+        },
+        {
+          "id": "overview-11",
+          "source": "overview-sync",
+          "target": "overview-class",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1252 284 H1290",
+          "label": null,
+          "pos": null,
+          "description": "Explicit classification projection"
+        },
+        {
+          "id": "overview-12",
+          "source": "overview-macie",
+          "target": "overview-eb",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M485 333 V357 H24 V461 H34",
+          "label": null,
+          "pos": null,
+          "description": "Genuine sensitive-data findings"
+        },
+        {
+          "id": "overview-13",
+          "source": "overview-eb",
+          "target": "overview-queue",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M310 461 H348",
+          "label": null,
+          "pos": null,
+          "description": "Amazon EventBridge to Amazon SQS · Security queue"
+        },
+        {
+          "id": "overview-14",
+          "source": "overview-queue",
+          "target": "overview-handler",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M624 461 H662",
+          "label": null,
+          "pos": null,
+          "description": "Amazon SQS · Security queue to AWS Lambda · Sentinel handler"
+        },
+        {
+          "id": "overview-15",
+          "source": "overview-handler",
+          "target": "overview-registry",
+          "type": "data",
+          "kind": "flow",
+          "d": "M938 461 H976",
+          "label": null,
+          "pos": null,
+          "description": "AWS Lambda · Sentinel handler to DynamoDB · Finding registry"
+        },
+        {
+          "id": "overview-16",
+          "source": "overview-handler",
+          "target": "overview-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M820 510 V536 H1490 V510",
+          "label": null,
+          "pos": null,
+          "description": "Scoped operator notice"
+        },
+        {
+          "id": "overview-17",
+          "source": "overview-docapi",
+          "target": "overview-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1566 116 H1589 V461 H1566",
+          "label": null,
+          "pos": null,
+          "description": "Confidential activity notification"
+        },
+        {
+          "id": "overview-18",
+          "source": "overview-handler",
+          "target": "overview-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M800 510 V589",
+          "label": null,
+          "pos": null,
+          "description": "Security event logs"
+        },
+        {
+          "id": "overview-19",
+          "source": "overview-sns",
+          "target": "overview-admin",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1428 510 V589",
+          "label": null,
+          "pos": null,
+          "description": "Amazon SNS · Security alerts to Security administrator"
+        },
+        {
+          "id": "overview-20",
+          "source": "overview-trail",
+          "target": "overview-auditbucket",
+          "type": "data",
+          "kind": "flow",
+          "d": "M310 638 H348",
+          "label": null,
+          "pos": null,
+          "description": "AWS CloudTrail to Amazon S3 · Audit repository"
+        }
+      ]
+    },
+    "audit": {
+      "nodes": [
+        {
+          "id": "audit-operator",
+          "key": "operator",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "audit-cfn",
+          "key": "cfn",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "audit-trail",
+          "key": "trail",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "audit-iam",
+          "key": "iam",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "audit-auditbucket",
+          "key": "auditbucket",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "audit-admin",
+          "key": "admin",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "audit-1",
+          "source": "audit-operator",
+          "target": "audit-trail",
+          "type": "data",
+          "kind": "flow",
+          "d": "M258 89 V69 H998 V89",
+          "label": "Management events",
+          "pos": [
+            640,
+            61
+          ],
+          "description": "Management events"
+        },
+        {
+          "id": "audit-2",
+          "source": "audit-cfn",
+          "target": "audit-trail",
+          "type": "security",
+          "kind": "policy",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "AWS CloudFormation to AWS CloudTrail"
+        },
+        {
+          "id": "audit-3",
+          "source": "audit-trail",
+          "target": "audit-auditbucket",
+          "type": "data",
+          "kind": "flow",
+          "d": "M998 201 V310",
+          "label": "Log delivery",
+          "pos": [
+            1095,
+            258
+          ],
+          "description": "Log delivery"
+        },
+        {
+          "id": "audit-4",
+          "source": "audit-iam",
+          "target": "audit-auditbucket",
+          "type": "security",
+          "kind": "policy",
+          "d": "M774 366 H826",
+          "label": null,
+          "pos": null,
+          "description": "AWS IAM to Amazon S3 · Audit repository"
+        },
+        {
+          "id": "audit-5",
+          "source": "audit-auditbucket",
+          "target": "audit-admin",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M998 422 V531",
+          "label": "Authorized investigation",
+          "pos": [
+            1133,
+            477
+          ],
+          "description": "Authorized investigation"
+        }
+      ]
+    },
+    "discovery": {
+      "nodes": [
+        {
+          "id": "discovery-input",
+          "key": "input",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-macie",
+          "key": "macie",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-results",
+          "key": "results",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-kms",
+          "key": "kms",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-eb",
+          "key": "eb",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-queue",
+          "key": "queue",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-handler",
+          "key": "handler",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-registry",
+          "key": "registry",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-cw",
+          "key": "cw",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "discovery-sns",
+          "key": "sns",
+          "x": 1222,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "discovery-1",
+          "source": "discovery-input",
+          "target": "discovery-macie",
+          "type": "data",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "Amazon S3 · Business input to Amazon Macie"
+        },
+        {
+          "id": "discovery-2",
+          "source": "discovery-macie",
+          "target": "discovery-results",
+          "type": "data",
+          "kind": "flow",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "Amazon Macie to Amazon S3 · Macie results"
+        },
+        {
+          "id": "discovery-3",
+          "source": "discovery-kms",
+          "target": "discovery-results",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1222 145 H1170",
+          "label": null,
+          "pos": null,
+          "description": "AWS Key Management Service to Amazon S3 · Macie results"
+        },
+        {
+          "id": "discovery-4",
+          "source": "discovery-macie",
+          "target": "discovery-eb",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M602 201 V229 H350 V310",
+          "label": "Scoped finding",
+          "pos": [
+            475,
+            222
+          ],
+          "description": "Scoped finding"
+        },
+        {
+          "id": "discovery-5",
+          "source": "discovery-eb",
+          "target": "discovery-queue",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M378 366 H430",
+          "label": null,
+          "pos": null,
+          "description": "Amazon EventBridge to Amazon SQS · Security queue"
+        },
+        {
+          "id": "discovery-6",
+          "source": "discovery-queue",
+          "target": "discovery-handler",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M774 366 H826",
+          "label": null,
+          "pos": null,
+          "description": "Amazon SQS · Security queue to AWS Lambda · Sentinel handler"
+        },
+        {
+          "id": "discovery-7",
+          "source": "discovery-handler",
+          "target": "discovery-registry",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1170 366 H1222",
+          "label": null,
+          "pos": null,
+          "description": "AWS Lambda · Sentinel handler to DynamoDB · Finding registry"
+        },
+        {
+          "id": "discovery-8",
+          "source": "discovery-handler",
+          "target": "discovery-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M998 422 V531",
+          "label": "Decision logs",
+          "pos": [
+            921,
+            479
+          ],
+          "description": "Decision logs"
+        },
+        {
+          "id": "discovery-9",
+          "source": "discovery-handler",
+          "target": "discovery-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1090 422 V464 H1394 V531",
+          "label": "Security notice",
+          "pos": [
+            1238,
+            456
+          ],
+          "description": "Security notice"
+        }
+      ]
+    },
+    "integration": {
+      "nodes": [
+        {
+          "id": "integration-input",
+          "key": "input",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-guard",
+          "key": "guard",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-workflow",
+          "key": "workflow",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-textract",
+          "key": "textract",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-macie",
+          "key": "macie",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-results",
+          "key": "results",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-sync",
+          "key": "sync",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-docs",
+          "key": "docs",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-class",
+          "key": "class",
+          "x": 34,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-policy",
+          "key": "policy",
+          "x": 430,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-docapi",
+          "key": "docapi",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "integration-api",
+          "key": "api",
+          "x": 1222,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "integration-1",
+          "source": "integration-input",
+          "target": "integration-guard",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "Existing scoped scan event path"
+        },
+        {
+          "id": "integration-2",
+          "source": "integration-guard",
+          "target": "integration-workflow",
+          "type": "security",
+          "kind": "policy",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "Workflow checks exact-version clean scan tag"
+        },
+        {
+          "id": "integration-3",
+          "source": "integration-workflow",
+          "target": "integration-textract",
+          "type": "workflow",
+          "kind": "flow",
+          "d": "M1170 145 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Worker tasks invoke asynchronous extraction"
+        },
+        {
+          "id": "integration-4",
+          "source": "integration-textract",
+          "target": "integration-docs",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1394 201 V310",
+          "label": "Worker stores results and state",
+          "pos": [
+            1230,
+            222
+          ],
+          "description": "Worker stores results and state"
+        },
+        {
+          "id": "integration-5",
+          "source": "integration-input",
+          "target": "integration-macie",
+          "type": "data",
+          "kind": "flow",
+          "d": "M350 201 V310",
+          "label": "Independent discovery",
+          "pos": [
+            450,
+            222
+          ],
+          "description": "Independent discovery"
+        },
+        {
+          "id": "integration-6",
+          "source": "integration-macie",
+          "target": "integration-results",
+          "type": "data",
+          "kind": "flow",
+          "d": "M378 366 H430",
+          "label": null,
+          "pos": null,
+          "description": "Amazon Macie to Amazon S3 · Macie results"
+        },
+        {
+          "id": "integration-7",
+          "source": "integration-results",
+          "target": "integration-sync",
+          "type": "data",
+          "kind": "flow",
+          "d": "M774 366 H826",
+          "label": null,
+          "pos": null,
+          "description": "Amazon S3 · Macie results to Administrator reconciliation"
+        },
+        {
+          "id": "integration-8",
+          "source": "integration-docs",
+          "target": "integration-sync",
+          "type": "data",
+          "kind": "flow",
+          "d": "M1222 366 H1170",
+          "label": null,
+          "pos": null,
+          "description": "Verify document version"
+        },
+        {
+          "id": "integration-9",
+          "source": "integration-sync",
+          "target": "integration-class",
+          "type": "data",
+          "kind": "flow",
+          "d": "M998 422 V449 H350 V531",
+          "label": "Verified projection",
+          "pos": [
+            650,
+            441
+          ],
+          "description": "Verified projection"
+        },
+        {
+          "id": "integration-10",
+          "source": "integration-class",
+          "target": "integration-docapi",
+          "type": "data",
+          "kind": "flow",
+          "d": "M206 643 V686 H998 V643",
+          "label": "Classification lookup",
+          "pos": [
+            601,
+            679
+          ],
+          "description": "Classification lookup"
+        },
+        {
+          "id": "integration-11",
+          "source": "integration-policy",
+          "target": "integration-docapi",
+          "type": "security",
+          "kind": "policy",
+          "d": "M774 587 H826",
+          "label": null,
+          "pos": null,
+          "description": "DynamoDB · Access policy to AWS Lambda · DocFlow API"
+        },
+        {
+          "id": "integration-12",
+          "source": "integration-api",
+          "target": "integration-docapi",
+          "type": "request",
+          "kind": "flow",
+          "d": "M1222 587 H1170",
+          "label": null,
+          "pos": null,
+          "description": "Amazon API Gateway to AWS Lambda · DocFlow API"
+        }
+      ]
+    },
+    "access": {
+      "nodes": [
+        {
+          "id": "access-employee",
+          "key": "employee",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-cloudfront",
+          "key": "cloudfront",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-cognito",
+          "key": "cognito",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-api",
+          "key": "api",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-class",
+          "key": "class",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-policy",
+          "key": "policy",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-docapi",
+          "key": "docapi",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-input",
+          "key": "input",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-docs",
+          "key": "docs",
+          "x": 34,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-cw",
+          "key": "cw",
+          "x": 826,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "access-sns",
+          "key": "sns",
+          "x": 1222,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "access-1",
+          "source": "access-employee",
+          "target": "access-cloudfront",
+          "type": "request",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "Employee workspace to Amazon CloudFront"
+        },
+        {
+          "id": "access-2",
+          "source": "access-employee",
+          "target": "access-api",
+          "type": "request",
+          "kind": "flow",
+          "d": "M270 201 V222 H1460 V201",
+          "label": null,
+          "pos": null,
+          "description": "Browser sends authenticated API requests"
+        },
+        {
+          "id": "access-3",
+          "source": "access-employee",
+          "target": "access-cognito",
+          "type": "request",
+          "kind": "flow",
+          "d": "M258 89 V69 H998 V89",
+          "label": "Sign-in / group claims",
+          "pos": [
+            650,
+            61
+          ],
+          "description": "Sign-in / group claims"
+        },
+        {
+          "id": "access-4",
+          "source": "access-cognito",
+          "target": "access-api",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1170 145 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Amazon Cognito to Amazon API Gateway"
+        },
+        {
+          "id": "access-5",
+          "source": "access-api",
+          "target": "access-docapi",
+          "type": "request",
+          "kind": "flow",
+          "d": "M1394 201 V256 H998 V310",
+          "label": "Authenticated API request",
+          "pos": [
+            1196,
+            249
+          ],
+          "description": "Authenticated API request"
+        },
+        {
+          "id": "access-6",
+          "source": "access-class",
+          "target": "access-docapi",
+          "type": "data",
+          "kind": "flow",
+          "d": "M206 422 V449 H930 V422",
+          "label": "Classification lookup",
+          "pos": [
+            576,
+            441
+          ],
+          "description": "Classification lookup"
+        },
+        {
+          "id": "access-7",
+          "source": "access-policy",
+          "target": "access-docapi",
+          "type": "security",
+          "kind": "policy",
+          "d": "M774 366 H826",
+          "label": null,
+          "pos": null,
+          "description": "DynamoDB · Access policy to AWS Lambda · DocFlow API"
+        },
+        {
+          "id": "access-8",
+          "source": "access-docapi",
+          "target": "access-input",
+          "type": "security",
+          "kind": "policy",
+          "d": "M1170 366 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Authorized exact-version read; no source URL for confidential content"
+        },
+        {
+          "id": "access-9",
+          "source": "access-docs",
+          "target": "access-docapi",
+          "type": "data",
+          "kind": "flow",
+          "d": "M350 531 V509 H878 V422",
+          "label": "Document reference",
+          "pos": [
+            610,
+            502
+          ],
+          "description": "Document reference"
+        },
+        {
+          "id": "access-10",
+          "source": "access-docapi",
+          "target": "access-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M998 422 V531",
+          "label": "Access decision logs",
+          "pos": [
+            1090,
+            505
+          ],
+          "description": "Access decision logs"
+        },
+        {
+          "id": "access-11",
+          "source": "access-docapi",
+          "target": "access-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1094 422 V470 H1394 V531",
+          "label": "Confidential activity alert",
+          "pos": [
+            1250,
+            462
+          ],
+          "description": "Confidential activity alert"
+        }
+      ]
+    },
+    "monitoring": {
+      "nodes": [
+        {
+          "id": "monitoring-employee",
+          "key": "employee",
+          "x": 34,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-cognito",
+          "key": "cognito",
+          "x": 430,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-api",
+          "key": "api",
+          "x": 826,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-docapi",
+          "key": "docapi",
+          "x": 1222,
+          "y": 89,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-class",
+          "key": "class",
+          "x": 34,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-policy",
+          "key": "policy",
+          "x": 430,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-cw",
+          "key": "cw",
+          "x": 826,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-sns",
+          "key": "sns",
+          "x": 1222,
+          "y": 310,
+          "w": 344,
+          "h": 112
+        },
+        {
+          "id": "monitoring-admin",
+          "key": "admin",
+          "x": 430,
+          "y": 531,
+          "w": 344,
+          "h": 112
+        }
+      ],
+      "edges": [
+        {
+          "id": "monitoring-1",
+          "source": "monitoring-employee",
+          "target": "monitoring-api",
+          "type": "request",
+          "kind": "flow",
+          "d": "M270 201 V216 H1080 V201",
+          "label": null,
+          "pos": null,
+          "description": "Authenticated browser request"
+        },
+        {
+          "id": "monitoring-2",
+          "source": "monitoring-employee",
+          "target": "monitoring-cognito",
+          "type": "request",
+          "kind": "flow",
+          "d": "M378 145 H430",
+          "label": null,
+          "pos": null,
+          "description": "Employee workspace to Amazon Cognito"
+        },
+        {
+          "id": "monitoring-3",
+          "source": "monitoring-cognito",
+          "target": "monitoring-api",
+          "type": "security",
+          "kind": "policy",
+          "d": "M774 145 H826",
+          "label": null,
+          "pos": null,
+          "description": "Amazon Cognito to Amazon API Gateway"
+        },
+        {
+          "id": "monitoring-4",
+          "source": "monitoring-api",
+          "target": "monitoring-docapi",
+          "type": "request",
+          "kind": "flow",
+          "d": "M1170 145 H1222",
+          "label": null,
+          "pos": null,
+          "description": "Amazon API Gateway to AWS Lambda · DocFlow API"
+        },
+        {
+          "id": "monitoring-5",
+          "source": "monitoring-class",
+          "target": "monitoring-docapi",
+          "type": "data",
+          "kind": "flow",
+          "d": "M206 310 V236 H1300 V201",
+          "label": "Known confidential classification",
+          "pos": [
+            740,
+            228
+          ],
+          "description": "Known confidential classification"
+        },
+        {
+          "id": "monitoring-6",
+          "source": "monitoring-policy",
+          "target": "monitoring-docapi",
+          "type": "security",
+          "kind": "policy",
+          "d": "M602 310 V268 H1350 V201",
+          "label": "Viewer and export policy",
+          "pos": [
+            980,
+            260
+          ],
+          "description": "Viewer and export policy"
+        },
+        {
+          "id": "monitoring-7",
+          "source": "monitoring-docapi",
+          "target": "monitoring-cw",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1400 201 V289 H998 V310",
+          "label": "Pseudonymous logs",
+          "pos": [
+            1082,
+            283
+          ],
+          "description": "Pseudonymous logs"
+        },
+        {
+          "id": "monitoring-8",
+          "source": "monitoring-docapi",
+          "target": "monitoring-sns",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1490 201 V310",
+          "label": "Identified alert",
+          "pos": [
+            1440,
+            250
+          ],
+          "description": "Identified alert"
+        },
+        {
+          "id": "monitoring-9",
+          "source": "monitoring-cw",
+          "target": "monitoring-admin",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M998 422 V480 H682 V531",
+          "label": "Correlate events",
+          "pos": [
+            850,
+            473
+          ],
+          "description": "Correlate events"
+        },
+        {
+          "id": "monitoring-10",
+          "source": "monitoring-sns",
+          "target": "monitoring-admin",
+          "type": "ops",
+          "kind": "flow",
+          "d": "M1394 422 V506 H602 V531",
+          "label": "Authorized email delivery",
+          "pos": [
+            1060,
+            499
+          ],
+          "description": "Authorized email delivery"
+        }
+      ]
+    }
+  },
+  "intro": {
+    "title": "Sentinel Cloud Security",
+    "category": "Capstone 03 · Architecture explorer",
+    "overview": "AITS Sentinel adds management-event audit, targeted sensitive-data discovery, document access governance and confidential-activity monitoring to the existing DocFlow platform. This is the final demonstrated architecture, not a live console.",
+    "purpose": "Make classified documents discoverable without exposing their contents to unauthorized employees, preserve legitimate business use and identify confidential access requests.",
+    "config": [
+      [
+        "Audit",
+        "CloudTrail · private S3"
+      ],
+      [
+        "Discovery",
+        "Macie · KMS-encrypted detailed results"
+      ],
+      [
+        "Governance",
+        "Cognito groups · explicit DynamoDB policy"
+      ],
+      [
+        "Monitoring",
+        "CloudWatch · SNS administrator notices"
+      ]
+    ],
+    "how": [
+      "Select a resource to highlight its connected flow and open the explanation.",
+      "Official AWS resource names link to documentation. Related component buttons navigate within this explorer.",
+      "Switch between Overview, Audit, Data Discovery, DocFlow Integration, Identity & Access, and Monitoring.",
+      "Use Fit, zoom, fullscreen or drag to pan when zoomed. Toggle dark/light mode and pause motion during focus."
+    ]
+  },
+  "docTerms": {
+    "Amazon S3": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "S3": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+    "AWS CloudTrail": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html",
+    "CloudTrail": "https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-concepts.html",
+    "Amazon Macie": "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+    "Macie": "https://docs.aws.amazon.com/macie/latest/user/what-is-macie.html",
+    "AWS KMS": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
+    "KMS": "https://docs.aws.amazon.com/kms/latest/developerguide/overview.html",
+    "Amazon EventBridge": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+    "EventBridge": "https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html",
+    "Amazon SQS": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "SQS": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "dead-letter queue": "https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html",
+    "AWS Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "Lambda": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html",
+    "Amazon DynamoDB": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+    "DynamoDB": "https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Introduction.html",
+    "Amazon Cognito": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+    "Cognito": "https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html",
+    "Amazon API Gateway": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+    "API Gateway": "https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html",
+    "Amazon CloudFront": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+    "CloudFront": "https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Introduction.html",
+    "GuardDuty Malware Protection for S3": "https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3.html",
+    "GuardDuty": "https://docs.aws.amazon.com/guardduty/latest/ug/malware-protection-s3.html",
+    "AWS Step Functions": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+    "Step Functions": "https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html",
+    "Amazon Textract": "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+    "Textract": "https://docs.aws.amazon.com/textract/latest/dg/what-is.html",
+    "Amazon CloudWatch": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+    "CloudWatch": "https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/WhatIsCloudWatch.html",
+    "Amazon SNS": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+    "SNS": "https://docs.aws.amazon.com/sns/latest/dg/welcome.html",
+    "AWS IAM": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+    "IAM": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+    "AWS CloudFormation": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html",
+    "CloudFormation": "https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/Welcome.html"
+  },
+  "relatedLabels": {
+    "employee": "Employee",
+    "admin": "Security admin",
+    "operator": "AWS activity",
+    "cloudfront": "CloudFront",
+    "cognito": "Cognito",
+    "api": "API Gateway",
+    "docapi": "DocFlow Lambda",
+    "input": "S3 input",
+    "guard": "GuardDuty",
+    "workflow": "Step Functions",
+    "textract": "Textract",
+    "docs": "DynamoDB records",
+    "trail": "CloudTrail",
+    "auditbucket": "S3 audit",
+    "macie": "Macie",
+    "results": "S3 discovery results",
+    "kms": "AWS KMS",
+    "eb": "EventBridge",
+    "queue": "SQS",
+    "handler": "Sentinel Lambda",
+    "registry": "DynamoDB registry",
+    "sync": "Reconciliation",
+    "class": "DynamoDB class",
+    "policy": "DynamoDB policy",
+    "sns": "SNS",
+    "cw": "CloudWatch",
+    "iam": "IAM",
+    "cfn": "CloudFormation"
+  }
+}

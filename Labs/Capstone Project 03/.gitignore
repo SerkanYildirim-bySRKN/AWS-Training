@@ -1,0 +1,19 @@
+# Keep private engineering and account configuration outside the repository.
+/private/
+/local-config/
+/build/
+/deployment-packages/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.zip
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+# Sanitized example YAML is intentionally tracked.

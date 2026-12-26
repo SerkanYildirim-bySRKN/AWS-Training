@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Illustrative sanitized excerpt — narrowly scoped finding routing and SNS publishing.
+# Public portfolio example only; the rule is intentionally disabled.
+Parameters:
+  ExpectedBucketName:
+    Type: String
+    Description: Placeholder approved business-input bucket name.
+  TargetQueueArn:
+    Type: String
+    Description: Placeholder pre-existing standard SQS queue ARN.
+  SecurityTopicArn:
+    Type: String
+    Description: Placeholder approved security SNS topic ARN.
+  ExistingApiRoleName:
+    Type: String
+    Description: Placeholder existing application execution role name.
+Resources:
+  ExampleScopedFindingRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Match only classification findings for the approved object prefix.
+      State: DISABLED
+      EventPattern:
+        source:
+          - aws.macie
+        detail-type:
+          - Macie Finding
+        account:
+          - !Ref AWS::AccountId
+        region:
+          - !Ref AWS::Region
+        detail:
+          category:
+            - CLASSIFICATION
+          resourcesAffected:
+            s3Bucket:
+              name:
+                - !Ref ExpectedBucketName
+            s3Object:
+              key:
+                - prefix: 'approved/'
+      Targets:
+        - Id: ExampleQueue
+          Arn: !Ref TargetQueueArn
+  ExampleExactTopicPublishPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: ExampleExactTopicPublish
+      Roles:
+        - !Ref ExistingApiRoleName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: PublishOnlyToApprovedTopic
+            Effect: Allow
+            Action: sns:Publish
+            Resource: !Ref SecurityTopicArn
+# Target queue policy, queue delivery settings, Lambda logic, SNS subscriptions,
+# classification policy, and role trust are intentionally excluded.
+# This example uses a standard-queue target; the private deployment uses its own queue settings.
